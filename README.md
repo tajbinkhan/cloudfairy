@@ -9,6 +9,7 @@
   <a href="https://github.com/tajbinkhan/cloudfairy/releases/latest"><img src="https://img.shields.io/github/v/release/tajbinkhan/cloudfairy?include_prereleases&sort=semver" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-informational" alt="Platforms: Windows, macOS, Linux">
   <a href="https://v2.tauri.app"><img src="https://img.shields.io/badge/built%20with-Tauri%202-24c8db" alt="Built with Tauri 2"></a>
+  <a href="https://www.supportkori.com/tajbinkhanevan"><img src="https://img.shields.io/badge/Support%20me%20on-SupportKori-FFDD00?style=flat-square" alt="Support me on SupportKori"></a>
 </p>
 
 **Cloudfairy** is a free desktop app for [Cloudflare quick tunnels](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/).
