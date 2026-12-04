@@ -42,13 +42,26 @@ impl Tunnels {
         let stopped = || !self.map().get(id).is_some_and(|rt| rt.run_id == run_id && !rt.stopping);
         let result = named::provision(app, bin, id, named, &log, &stopped).await;
 
+        let result = result.map(|prepared| prepared.map(|p| named::run_args(quick_args, &p)));
+        self.finish_setup(app, id, run_id, bin, result)
+    }
+
+    /// Ends a setup step that ran before the tunnel's process: logs the command that comes
+    /// next, or puts the card back to stopped or failed.
+    pub(super) fn finish_setup<R: TauriRuntime>(
+        &self,
+        app: &AppHandle<R>,
+        id: &str,
+        run_id: u64,
+        bin: &Path,
+        result: Result<Option<Vec<String>>, String>,
+    ) -> Result<Option<(Vec<String>, String)>, String> {
         let mut map = self.map();
         let Some(rt) = map.get_mut(id).filter(|rt| rt.run_id == run_id) else {
             return Err("The tunnel was removed while it was starting.".into());
         };
         match result {
-            Ok(Some(prepared)) if !rt.stopping => {
-                let args = named::run_args(quick_args, &prepared);
+            Ok(Some(args)) if !rt.stopping => {
                 let command_line = format!("{} {}", bin.display(), args.join(" "));
                 let line = format!("$ {command_line}");
                 let _ = app.emit(EVENT_LOG, LogEvent { id, line: &line });
@@ -57,13 +70,15 @@ impl Tunnels {
             }
             Ok(_) => {
                 rt.launching = false;
+                rt.proxy = None;
                 rt.view = RuntimeView::default();
-                rt.log("[cloudfairy] Stopped before cloudflared started.".into());
+                rt.log(format!("[cloudfairy] Stopped before {} started.", rt.provider.program()));
                 self.emit(app, id, rt);
                 Ok(None)
             }
             Err(msg) => {
                 rt.launching = false;
+                rt.proxy = None;
                 rt.view = RuntimeView {
                     status: Status::Error,
                     error: Some(msg.clone()),

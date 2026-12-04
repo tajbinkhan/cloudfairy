@@ -12,9 +12,9 @@ use crate::{
     settings::TunnelConfig,
 };
 
-/// Same text as the warning cloudflared's "Unable to reach the origin service" line sets.
-const UNREACHABLE_WARNING: &str =
-    "Cloudflare reached your computer, but nothing answered at the local address. Is your server running?";
+/// Also set by cloudflared's "Unable to reach the origin service" line.
+pub(super) const UNREACHABLE_WARNING: &str =
+    "A visitor's request arrived, but nothing answered at the local address. Is your server running?";
 
 const NEEDS_PROXY: &str =
     "Replay needs \"Route tunnels through Cloudfairy\" in Settings. Turn it on, then restart the tunnel.";

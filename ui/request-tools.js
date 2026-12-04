@@ -143,10 +143,11 @@ function reqIsSecretHeader(name) {
   return ["authorization", "proxy-authorization", "cookie"].includes(n) || ["token", "secret", "password", "api-key", "apikey"].some((w) => n.includes(w));
 }
 
-/** Headers Cloudflare or cloudflared add on the way in, and ones curl sets itself. */
+/** Headers Cloudflare, cloudflared or Tailscale add on the way in, and ones curl sets itself. */
 function reqIsAddedHeader(name) {
   const n = name.toLowerCase();
-  return n.startsWith("cf-") || ["cdn-loop", "x-forwarded-for", "x-forwarded-proto", "host", "content-length", "accept-encoding"].includes(n);
+  if (n.startsWith("cf-") || n.startsWith("tailscale-")) return true;
+  return ["cdn-loop", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "host", "content-length", "accept-encoding"].includes(n);
 }
 
 /** POSIX shell single-quoting: 'it'\''s'. */

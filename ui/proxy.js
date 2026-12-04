@@ -28,8 +28,8 @@ window.proxyUi = (() => {
       </label>
       <p id="route-through-proxy-hint" class="hint check-hint">Cloudfairy passes each request on to your
         app, so the request list shows bodies and can replay requests, and tunnels can have a password,
-        CORS and extra headers. Turn it off to let cloudflared reach your app directly. Applies to
-        tunnels you start after saving.</p>`;
+        CORS and extra headers. Turn it off to let cloudflared reach your app directly. Tailscale
+        tunnels always go through Cloudfairy. Applies to tunnels you start after saving.</p>`;
     q("#settings-form .dialog-actions").before(group);
   }
 
@@ -119,7 +119,13 @@ window.proxyUi = (() => {
     q("#edit-cors").checked = Boolean(t.cors);
     q("#edit-extra-headers").innerHTML = "";
     for (const h of t.extraHeaders ?? []) addHeaderRow(h.name, h.value);
-    const on = await loadSetting();
+    await loadSetting();
+    syncEdit();
+  }
+
+  /** Turns the options on or off for the link picked in the dialog. */
+  function syncEdit() {
+    const on = routeThroughProxy || tailscaleUi.uses({ provider: editKind() });
     q(".proxy-off-note").hidden = on;
     for (const el of q(".proxy-options").querySelectorAll("input, button")) el.disabled = !on;
   }
@@ -140,7 +146,7 @@ window.proxyUi = (() => {
   }
 
   function cardTags(t) {
-    if (!routeThroughProxy) return [];
+    if (!routeThroughProxy && !tailscaleUi.uses(t)) return [];
     const tags = [];
     if (t.authPassword) tags.push("Password protected");
     if (t.cors) tags.push("CORS allowed");
@@ -269,5 +275,5 @@ window.proxyUi = (() => {
     for (const t of tunnels.values()) renderCard(t);
   });
 
-  return { fillSettings, saveSettings, fillEdit, saveEdit, cardTags, detailHtml };
+  return { fillSettings, saveSettings, fillEdit, syncEdit, saveEdit, cardTags, detailHtml };
 })();

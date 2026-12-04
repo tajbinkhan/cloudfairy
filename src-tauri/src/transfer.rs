@@ -93,9 +93,10 @@ pub fn new_config(id: String, target: &str, name: Option<String>) -> Result<Tunn
 /// - a shared folder's path, which could point at a home or system folder and make it public
 ///   the moment someone presses Start; an imported folder tunnel asks for its folder in Edit
 /// - the CORS switch and extra response headers, which change what the user's app sends
+/// - the port of a Tailscale link, which each computer picks for itself
 /// - a named tunnel's account ids and credentials path (the hostname stays)
 fn strip_machine_fields(map: &mut serde_json::Map<String, Value>) {
-    for key in ["folder", "cors", "extraHeaders"] {
+    for key in ["folder", "cors", "extraHeaders", "tailscalePort"] {
         map.remove(key);
     }
     if let Some(Value::Object(lifecycle)) = map.get_mut("lifecycle") {

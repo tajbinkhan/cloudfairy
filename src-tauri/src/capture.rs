@@ -119,6 +119,16 @@ struct Inner {
     /// Sum of kept body bytes.
     bytes: usize,
     limit: usize,
+    /// Visitors' requests in this run, and how many of them failed. Unlike `items`, these
+    /// don't shrink when the list is cleared or full.
+    total: u64,
+    failed: u64,
+}
+
+/// A failure the way cloudflared's metrics count it: no answer, or a 5xx. Replays don't count.
+fn is_failure(e: &RequestEntry) -> bool {
+    let no_answer = e.error.as_deref().is_some_and(|m| m != "Canceled by the visitor");
+    e.replay_of.is_none() && (no_answer || e.status.is_some_and(|s| s >= 500))
 }
 
 pub struct Capture {
@@ -139,6 +149,8 @@ impl Capture {
                 next_id: 0,
                 bytes: 0,
                 limit,
+                total: 0,
+                failed: 0,
             }),
         }
     }
@@ -152,6 +164,8 @@ impl Capture {
         let mut inner = self.lock();
         inner.next_id += 1;
         entry.id = inner.next_id;
+        inner.total += u64::from(entry.replay_of.is_none());
+        inner.failed += u64::from(is_failure(&entry));
         if inner.items.len() >= MAX_ENTRIES {
             if let Some(old) = inner.items.pop_front() {
                 let freed = old.request.map_or(0, |b| b.len()) + old.response.map_or(0, |b| b.len());
@@ -170,8 +184,17 @@ impl Capture {
     pub fn update(&self, id: u64, f: impl FnOnce(&mut RequestEntry)) -> Option<RequestEntry> {
         let mut inner = self.lock();
         let item = inner.items.iter_mut().find(|i| i.entry.id == id)?;
+        let before = is_failure(&item.entry);
         f(&mut item.entry);
-        Some(item.entry.clone())
+        let entry = item.entry.clone();
+        inner.failed += u64::from(!before && is_failure(&entry));
+        Some(entry)
+    }
+
+    /// Requests and failed requests since the run started.
+    pub fn counts(&self) -> (u64, u64) {
+        let inner = self.lock();
+        (inner.total, inner.failed)
     }
 
     /// Stores a finished body and returns the updated entry.
@@ -423,6 +446,24 @@ mod tests {
         let first = cap.body_view(ids[0], Side::Request).unwrap();
         assert!(first.info.dropped && first.text.is_none(), "the oldest body went first");
         assert!(!cap.body_view(ids[1], Side::Response).unwrap().info.dropped);
+    }
+
+    #[test]
+    fn counts_visits_and_failures_once() {
+        let cap = Capture::default();
+        let add = |e: RequestEntry| cap.begin(e, template()).id;
+        let ok = add(RequestEntry::default());
+        cap.update(ok, |e| e.status = Some(200));
+        let bad = add(RequestEntry::default());
+        cap.update(bad, |e| e.status = Some(503));
+        cap.update(bad, |e| e.duration_ms = Some(4));
+        let gone = add(RequestEntry::default());
+        cap.update(gone, |e| e.error = Some("Canceled by the visitor".into()));
+        let replay = add(RequestEntry { replay_of: Some(bad), ..Default::default() });
+        cap.update(replay, |e| e.status = Some(500));
+        assert_eq!(cap.counts(), (3, 1));
+        cap.clear();
+        assert_eq!(cap.counts(), (3, 1), "clearing the list doesn't reset the counts");
     }
 
     #[test]

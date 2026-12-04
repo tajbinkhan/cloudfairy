@@ -29,6 +29,13 @@ pub struct TunnelConfig {
     /// Set for a tunnel on the user's own domain. `None` is a quick tunnel.
     #[serde(default)]
     pub named: Option<crate::named::NamedTunnel>,
+    /// Who carries the traffic. Tunnels saved before Tailscale support use Cloudflare.
+    #[serde(default)]
+    pub provider: Provider,
+    /// The port in this tunnel's Tailscale link, chosen on its first start and kept so the link
+    /// stays the same.
+    #[serde(default)]
+    pub tailscale_port: Option<u16>,
     /// What the tunnel points at. Tunnels saved before folder sharing are addresses.
     #[serde(default)]
     pub kind: TunnelKind,
@@ -46,6 +53,29 @@ pub struct TunnelConfig {
     /// Headers added to every response. Needs the proxy.
     #[serde(default)]
     pub extra_headers: Vec<HeaderPair>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Provider {
+    /// A quick tunnel, or a named one when `named` is set.
+    #[default]
+    Cloudflare,
+    /// Tailscale Funnel: a public link on the computer's `ts.net` name.
+    Funnel,
+    /// Tailscale Serve: the same name, reachable only inside the user's tailnet.
+    Tailnet,
+}
+
+impl Provider {
+    pub fn is_tailscale(self) -> bool {
+        self != Self::Cloudflare
+    }
+
+    /// The program that runs the tunnel.
+    pub fn program(self) -> &'static str {
+        if self.is_tailscale() { "tailscale" } else { "cloudflared" }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -161,6 +191,7 @@ mod tests {
         assert!(!t.rewrite_host && !t.start_on_open);
         assert_eq!(t.lifecycle, crate::lifecycle::LifecycleConfig::default());
         assert!(t.named.is_none() && s.origin_cert.is_none());
+        assert_eq!((t.provider, t.tailscale_port), (Provider::Cloudflare, None));
         assert_eq!(t.kind, TunnelKind::Address);
         assert!(t.folder.is_none());
         assert!(s.route_through_proxy, "the proxy is on for existing installs");
@@ -194,6 +225,16 @@ mod tests {
         assert_eq!(t.folder.as_deref(), Some("/home/me/Photos"));
         let again: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
         assert_eq!(again.tunnels[0].kind, TunnelKind::Folder);
+    }
+
+    #[test]
+    fn tailscale_tunnels_round_trip() {
+        let json = r#"{"tunnels":[{"id":"t3","name":"App","target":"http://localhost:3000",
+            "provider":"tailnet","tailscalePort":8443}]}"#;
+        let s: Settings = serde_json::from_str(json).unwrap();
+        assert_eq!((s.tunnels[0].provider, s.tunnels[0].tailscale_port), (Provider::Tailnet, Some(8443)));
+        let again = serde_json::to_string(&s).unwrap();
+        assert!(again.contains(r#""provider":"tailnet","tailscalePort":8443"#), "{again}");
     }
 
     #[test]

@@ -62,6 +62,14 @@
           <span>Name <em>(optional)</em></span>
           <input id="name" name="name" placeholder="My app" />
         </label>
+        <label class="field" id="provider-field" hidden>
+          <span>Share through</span>
+          <select id="provider">
+            <option value="cloudflare">Cloudflare</option>
+            <option value="funnel">Tailscale Funnel</option>
+            <option value="tailnet">My tailnet only</option>
+          </select>
+        </label>
         <label class="field" id="domain-field" hidden>
           <span>Your domain <em>(optional)</em></span>
           <input id="hostname" name="hostname" placeholder="app.example.com" spellcheck="false" />
@@ -139,6 +147,19 @@
         <p id="account-error" class="form-error" role="alert"></p>
       </div>
 
+      <div class="cf-box" id="ts-box">
+        <div class="cf-box-row">
+          <div>
+            <div class="label">Tailscale (optional)</div>
+            <div id="ts-detail" class="cf-detail">Checking…</div>
+            <div id="ts-name" class="cf-path mono"></div>
+          </div>
+          <button id="ts-download" class="btn" type="button" hidden>Get Tailscale</button>
+        </div>
+        <p class="hint">With Tailscale installed and connected, a tunnel can use a fixed link on this
+          computer's ts.net name, open to anyone or only to your tailnet.</p>
+      </div>
+
       <div class="field-group">
         <div class="label">In the background</div>
         <label class="check" id="close-to-tray-row">
@@ -179,7 +200,7 @@
         <input id="edit-target" spellcheck="false" />
       </label>
       <fieldset class="link-kind">
-        <legend class="label">Public link</legend>
+        <legend class="label">Link</legend>
         <label class="check">
           <input type="radio" name="edit-kind" id="edit-kind-quick" value="quick" />
           <span>Random trycloudflare.com link</span>
@@ -187,6 +208,14 @@
         <label class="check">
           <input type="radio" name="edit-kind" id="edit-kind-named" value="named" />
           <span>My domain</span>
+        </label>
+        <label class="check" data-tailscale>
+          <input type="radio" name="edit-kind" id="edit-kind-funnel" value="funnel" />
+          <span>Tailscale Funnel, a fixed link anyone can open</span>
+        </label>
+        <label class="check" data-tailscale>
+          <input type="radio" name="edit-kind" id="edit-kind-tailnet" value="tailnet" />
+          <span>Tailscale, a fixed link only my tailnet can open</span>
         </label>
         <label class="field" id="edit-hostname-field">
           <span>Hostname</span>
@@ -220,7 +249,7 @@
           <span>Restart if it fails</span>
         </label>
         <p id="edit-restart-hint" class="hint check-hint">Waits 5 s, then longer after each failure, up to
-          5 min. Each restart gets a new link.</p>
+          5 min. A random trycloudflare.com link changes with each restart.</p>
         <label class="field">
           <span>Stop after</span>
           <select id="edit-stop-after">
@@ -297,6 +326,7 @@
   <script src="ports.js"></script>
   <script src="folder.js"></script>
   <script src="sparkline.js"></script>
+  <script src="tailscale.js"></script>
   <script src="app.js"></script>
   <script src="lifecycle.js"></script>
   <script src="shortcuts.js"></script>

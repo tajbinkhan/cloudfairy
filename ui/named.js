@@ -23,7 +23,7 @@ function renderAccount() {
   const link = $("#account-url");
   link.textContent = account.loginUrl ?? "Waiting for cloudflared…";
   link.href = account.loginUrl ?? "#";
-  $("#domain-field").hidden = !account.signedIn;
+  tailscaleUi.renderComposer();
 }
 
 async function refreshAccount() {
@@ -67,7 +67,7 @@ function openLoginUrl(ev) {
 async function addTunnelFromComposer(name, target) {
   const input = $("#hostname");
   const hostname = $("#domain-field").hidden ? "" : input.value.trim();
-  if (!hostname) return invoke("add_tunnel", { name, target });
+  if (!hostname) return tailscaleUi.applyTo(await invoke("add_tunnel", { name, target }));
   const view = await invoke("add_named_tunnel", { name, target, hostname });
   input.value = "";
   return view;
@@ -76,19 +76,32 @@ async function addTunnelFromComposer(name, target) {
 // ---------------------------------------------------------------- edit dialog
 
 function fillLinkFields(t) {
-  const named = Boolean(t.named);
-  $("#edit-kind-quick").checked = !named;
-  $("#edit-kind-named").checked = named;
+  const kind = tailscaleUi.uses(t) ? t.provider : t.named ? "named" : "quick";
+  $(`#edit-kind-${kind}`).checked = true;
+  // Without Tailscale on this computer, only a tunnel that already uses it shows the choice.
+  for (const el of $$("[data-tailscale]")) el.hidden = !tailscaleUi.installed() && !tailscaleUi.uses(t);
   $("#edit-hostname").value = t.named?.hostname ?? "";
   renderLinkFields();
 }
 
+/** "quick", "named", "funnel" or "tailnet", as picked in the Edit dialog. */
+const editKind = () => $('input[name="edit-kind"]:checked')?.value ?? "quick";
+
+const TAILSCALE_HINTS = {
+  funnel: "Anyone with the link can open it. Funnel has room for three links at a time on one computer.",
+  tailnet: "Only devices signed in to your tailnet can open it.",
+};
+
 function renderLinkFields() {
-  const named = $("#edit-kind-named").checked;
+  const kind = editKind();
+  const named = kind === "named";
   $("#edit-hostname-field").hidden = !named;
   const t = tunnels.get(editingId);
   let hint = "";
-  if (named && !account.signedIn) {
+  if (TAILSCALE_HINTS[kind]) {
+    hint = `${TAILSCALE_HINTS[kind]} The link's certificate lists this computer's ts.net name in public logs.`;
+    if (t?.named?.tunnelId) hint += ` The tunnel ${t.named.tunnelName ?? t.named.tunnelId} stays in your Cloudflare account.`;
+  } else if (named && !account.signedIn) {
     hint = "Sign in to Cloudflare in Settings first. The hostname must be on the domain you pick when you sign in.";
   } else if (named && t?.named?.tunnelId) {
     hint = `Uses the tunnel ${t.named.tunnelName ?? t.named.tunnelId} in your Cloudflare account. A new hostname gets its DNS record the next time the tunnel starts.`;
@@ -100,14 +113,21 @@ function renderLinkFields() {
   const hintEl = $("#edit-hostname-hint");
   hintEl.textContent = hint;
   hintEl.hidden = !hint;
+  // The password and header options work with every Tailscale tunnel.
+  window.proxyUi?.syncEdit();
 }
 
 /** Saves the link choice before the rest of the edit dialog. Throws a message when it's invalid. */
 async function saveLinkFields(id) {
   const t = tunnels.get(id);
-  const named = $("#edit-kind-named").checked;
+  const kind = editKind();
+  const named = kind === "named";
   const hostname = named ? $("#edit-hostname").value.trim() : "";
   if (named && !hostname) throw "Enter a hostname on your domain, like app.example.com.";
+  const provider = TAILSCALE_HINTS[kind] ? kind : "cloudflare";
+  if ((t?.provider ?? "cloudflare") !== provider) {
+    Object.assign(t, await invoke("set_tunnel_provider", { id, provider }));
+  }
   if ((t?.named?.hostname ?? "") === hostname) return;
   await invoke("set_tunnel_hostname", { id, hostname: hostname || null });
 }
@@ -164,4 +184,5 @@ async function confirmNamedRemove() {
     renderAccount();
   });
   refreshAccount();
+  tailscaleUi.init();
 })();

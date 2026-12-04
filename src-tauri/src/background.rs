@@ -233,8 +233,10 @@ pub fn on_change(app: &AppHandle, change: Change) {
             if settings.notify && !window_focused(app) {
                 let body = if copied { format!("{url}\nLink copied.") } else { url };
                 // Quick tunnel links change on every start, so a restart brings a new one.
+                // Tailscale links don't.
                 let title = if crate::lifecycle::restarted(app, &id) {
-                    format!("{} restarted with a new link", cfg.name)
+                    let what = if cfg.provider.is_tailscale() { "restarted" } else { "restarted with a new link" };
+                    format!("{} {what}", cfg.name)
                 } else {
                     format!("{} is live", cfg.name)
                 };

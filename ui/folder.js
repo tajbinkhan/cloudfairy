@@ -19,7 +19,10 @@
     let view = null;
     try {
       const folder = await invoke("pick_folder");
-      if (folder) view = await invoke("add_folder_tunnel", { name: byId("name").value, folder });
+      if (folder) {
+        const added = await invoke("add_folder_tunnel", { name: byId("name").value, folder });
+        view = await tailscaleUi.applyTo(added);
+      }
     } catch (e) {
       errorEl.textContent = message(e);
     } finally {
@@ -53,23 +56,18 @@
     }
   }
 
-  /** Saves a folder tunnel. Returns false when the dialog edits an address tunnel instead. */
+  /**
+   * Saves a folder tunnel's own fields and returns its view. app.js saves the rest of the dialog.
+   * Returns null when the dialog edits an address tunnel instead.
+   */
   async function saveEdit(id) {
-    if (editFolder == null) return false;
-    try {
-      const view = await invoke("update_folder_tunnel", {
-        id,
-        name: byId("edit-name").value,
-        folder: editFolder,
-        startOnOpen: byId("edit-start-on-open").checked,
-      });
-      Object.assign(tunnels.get(view.id), view);
-      renderCard(tunnels.get(view.id));
-      byId("edit-dialog").close();
-    } catch (e) {
-      byId("edit-error").textContent = message(e);
-    }
-    return true;
+    if (editFolder == null) return null;
+    return invoke("update_folder_tunnel", {
+      id,
+      name: byId("edit-name").value,
+      folder: editFolder,
+      startOnOpen: byId("edit-start-on-open").checked,
+    });
   }
 
   byId("share-folder")?.addEventListener("click", shareFolder);
