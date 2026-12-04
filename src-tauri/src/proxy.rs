@@ -72,6 +72,8 @@ pub struct ProxyConfig {
     pub auth_password: String,
     pub cors: bool,
     pub extra_headers: Vec<(String, String)>,
+    /// Requests come from Tailscale, which names the visitor in `X-Forwarded-For`.
+    pub tailscale: bool,
 }
 
 impl ProxyConfig {
@@ -87,6 +89,7 @@ impl ProxyConfig {
                 .iter()
                 .map(|h| (h.name.clone(), h.value.clone()))
                 .collect(),
+            tailscale: cfg.provider.is_tailscale(),
         }
     }
 }
@@ -168,6 +171,7 @@ struct Shared {
     /// `user:password`, as Basic auth sends it.
     auth: Option<Vec<u8>>,
     cors: bool,
+    tailscale: bool,
     extra_headers: Vec<(HeaderName, HeaderValue)>,
     client: Client<Connector, ProxyBody>,
     capture: Arc<Capture>,
@@ -227,6 +231,7 @@ pub fn start(config: &ProxyConfig, sink: Sink) -> Result<ProxyHandle, String> {
         rewrite_host: config.rewrite_host,
         auth,
         cors: config.cors,
+        tailscale: config.tailscale,
         extra_headers,
         client,
         capture: Arc::new(Capture::default()),
@@ -402,7 +407,7 @@ enum Outgoing {
 /// Lists a request the proxy answered itself (a preflight or a 401).
 fn record_local(shared: &Shared, req: &Request<Incoming>, resp: &Response<ProxyBody>) {
     let path = path_of(req.uri());
-    let mut entry = new_entry(req.method(), req.headers(), &path, None);
+    let mut entry = new_entry(req.method(), req.headers(), &path, None, shared.tailscale);
     entry.status = Some(resp.status().as_u16());
     entry.status_text = resp.status().canonical_reason().map(str::to_string);
     entry.duration_ms = Some(0);
@@ -429,7 +434,7 @@ async fn forward(
     let upgrade = client_upgrade.is_some();
     let origin = parts.headers.get(header::ORIGIN).cloned();
     let path = path_of(&parts.uri);
-    let entry = new_entry(&parts.method, &parts.headers, &path, replay_of);
+    let entry = new_entry(&parts.method, &parts.headers, &path, replay_of, shared.tailscale);
     let template = Template {
         method: parts.method.clone(),
         path: path.clone(),
@@ -661,7 +666,13 @@ impl Drop for Tap {
 
 // ---------------------------------------------------------------- headers
 
-fn new_entry(method: &Method, headers: &HeaderMap, path: &str, replay_of: Option<u64>) -> RequestEntry {
+fn new_entry(
+    method: &Method,
+    headers: &HeaderMap,
+    path: &str,
+    replay_of: Option<u64>,
+    tailscale: bool,
+) -> RequestEntry {
     let text = |name: &str| {
         headers
             .get(name)
@@ -681,8 +692,9 @@ fn new_entry(method: &Method, headers: &HeaderMap, path: &str, replay_of: Option
         method: method.to_string(),
         url: format!("{scheme}://{host}{path}"),
         size: text("content-length").and_then(|n| n.parse().ok()).filter(|&n| n > 0),
-        ip: text("cf-connecting-ip"),
-        country: text("cf-ipcountry").filter(|c| c != "XX"),
+        // Each service overwrites its own header. A visitor could forge the other one.
+        ip: text(if tailscale { "x-forwarded-for" } else { "cf-connecting-ip" }),
+        country: text("cf-ipcountry").filter(|c| c != "XX" && !tailscale),
         user_agent: text("user-agent"),
         headers: list_headers(headers),
         proxied: Some(true),

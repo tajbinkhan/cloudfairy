@@ -259,6 +259,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .notice { font-size: 13px; padding: 8px 12px; border-radius: 9px; }
 .notice.warn { background: var(--warn-bg); color: var(--warn); }
 .notice.error { background: var(--err-bg); color: var(--err); word-break: break-word; }
+.notice.error a { color: inherit; }
 
 .card-foot { display: flex; align-items: center; gap: 4px; margin: -4px -6px -6px; }
 .card-foot .spacer { flex: 1; }

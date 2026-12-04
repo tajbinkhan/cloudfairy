@@ -1,8 +1,9 @@
 //! Runs `cloudflared tunnel --url …` processes and turns their log output into state.
+//! Tunnels that use Tailscale run `tailscale` instead (see `tailscale_start.rs`).
 
 use std::{
     collections::{HashMap, HashSet, VecDeque},
-    path::Path,
+    path::{Path, PathBuf},
     process::Stdio,
     sync::{
         atomic::{AtomicU64, Ordering},
@@ -23,16 +24,20 @@ use crate::{
     child_guard,
     proxy::ProxyHandle,
     requests::{RequestEntry, RequestLog},
-    settings::TunnelConfig,
+    settings::{Provider, TunnelConfig},
+    tailscale,
 };
 
 mod named_start;
 mod routed;
+mod tailscale_start;
 
 const MAX_LOG_LINES: usize = 1000;
 const POLL_INTERVAL: Duration = Duration::from_millis(250);
 /// How often request counts are read from cloudflared's metrics server, in poll ticks (2 s).
 const METRICS_TICKS: u32 = 8;
+/// How often a Tailscale tunnel checks that Tailscale is still connected, in poll ticks (10 s).
+const TAILSCALE_TICKS: u32 = 40;
 
 pub const EVENT_UPDATE: &str = "tunnel-update";
 pub const EVENT_LOG: &str = "tunnel-log";
@@ -58,7 +63,7 @@ pub struct RuntimeView {
     /// Unix time in milliseconds.
     pub started_at: Option<u64>,
     pub connections: u32,
-    /// Requests cloudflared has proxied in this run, from its metrics server.
+    /// Requests in this run, from cloudflared's metrics server or Cloudfairy's proxy.
     pub requests: u64,
     /// Requests that failed: cloudflared couldn't reach the server, or it answered with a 5xx.
     pub request_errors: u64,
@@ -126,6 +131,10 @@ struct Runtime {
     fail_announced: bool,
     /// This run is a named tunnel on the user's domain (see `named_start.rs`).
     named: bool,
+    /// Who carries this run's traffic.
+    provider: Provider,
+    /// The port this run uses on Tailscale.
+    tailscale_port: Option<u16>,
     /// Cloudfairy's proxy for this run, when it routes through one. Dropping it stops it.
     proxy: Option<ProxyHandle>,
     /// Requests the proxy recorded in the latest run. Kept after the run so the list stays.
@@ -266,8 +275,9 @@ impl Tunnels {
         (pids, ports)
     }
 
-    /// Starts cloudflared. With `route`, cloudflared sends traffic to a new Cloudfairy proxy
-    /// for this run (see `proxy.rs`) instead of straight to the target.
+    /// Starts cloudflared, or the Tailscale CLI for a Tailscale tunnel. With `route`, traffic
+    /// goes to a new Cloudfairy proxy for this run (see `proxy.rs`) instead of straight to the
+    /// target. Tailscale tunnels always use the proxy.
     pub async fn start<R: TauriRuntime>(
         &self,
         app: &AppHandle<R>,
@@ -279,6 +289,7 @@ impl Tunnels {
         if self.is_active(&cfg.id) {
             return Err("This tunnel is already running.".into());
         }
+        let route = route || cfg.provider.is_tailscale();
         // Only the proxy checks the password. Without it the link would be open to anyone.
         if !route && !cfg.auth_password.is_empty() {
             let e = "This tunnel has a password, but \"Route tunnels through Cloudfairy\" is off in \
@@ -297,8 +308,8 @@ impl Tunnels {
             None => None,
         };
         let url = proxy.as_ref().map_or_else(|| cfg.target.clone(), ProxyHandle::url);
-        let mut args = build_args(&url, protocol, cfg.rewrite_host && proxy.is_none());
-        let mut command_line = format!("{} {}", bin.display(), args.join(" "));
+        let args = build_args(&url, protocol, cfg.rewrite_host && proxy.is_none());
+        let command_line = format!("{} {}", bin.display(), args.join(" "));
 
         // Claim the tunnel before the first await, so two quick clicks can't both launch it.
         // If the claim fails, dropping `proxy` stops it again.
@@ -322,9 +333,12 @@ impl Tunnels {
             rt.conns.clear();
             rt.logs.clear();
             rt.requests.clear();
-            rt.named = cfg.named.is_some();
-            // A named tunnel logs its command once it knows the tunnel's UUID.
-            if !rt.named {
+            rt.provider = cfg.provider;
+            rt.tailscale_port = None;
+            rt.named = cfg.named.is_some() && !cfg.provider.is_tailscale();
+            // A named tunnel logs its command once it knows the tunnel's UUID, and a Tailscale
+            // one once it has a port.
+            if !rt.named && !cfg.provider.is_tailscale() {
                 rt.log(format!("$ {command_line}"));
             }
             if let Some(host) = cfg.rewrite_host.then(|| host_header(&cfg.target)).flatten() {
@@ -345,21 +359,28 @@ impl Tunnels {
             self.emit(app, &cfg.id, rt);
         }
 
-        if let Some(named) = &cfg.named {
-            match self.prepare_named(app, cfg, named, bin, run_id, args).await? {
-                Some(prepared) => (args, command_line) = prepared,
-                // Stopped while the Cloudflare tunnel was being set up.
-                None => return Ok(()),
-            }
-        }
+        let prepared = if cfg.provider.is_tailscale() {
+            self.prepare_tailscale(app, cfg, bin, run_id, &url).await?
+        } else if let Some(named) = &cfg.named {
+            self.prepare_named(app, cfg, named, bin, run_id, args).await?
+        } else {
+            Some((args, command_line))
+        };
+        // `None` when it was stopped during the setup.
+        let Some((args, command_line)) = prepared else { return Ok(()) };
 
-        let mut cmd = Command::new(bin);
-        cmd.args(&args)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
-        hide_console(&mut cmd);
+        let cmd = if cfg.provider.is_tailscale() {
+            tailscale::command(bin, &args)
+        } else {
+            let mut cmd = Command::new(bin);
+            cmd.args(&args)
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .kill_on_drop(true);
+            hide_console(&mut cmd);
+            cmd
+        };
         let spawned = child_guard::spawn(cmd, command_line).await;
 
         let (stdout, stderr) = {
@@ -376,7 +397,7 @@ impl Tunnels {
             let mut child = match spawned {
                 Ok(child) => child,
                 Err(e) => {
-                    let msg = format!("Couldn't launch cloudflared at {}: {e}", bin.display());
+                    let msg = format!("Couldn't launch {} at {}: {e}", cfg.provider.program(), bin.display());
                     rt.proxy = None;
                     rt.view = RuntimeView {
                         status: Status::Error,
@@ -409,6 +430,7 @@ impl Tunnels {
             cfg.id.clone(),
             cfg.target.clone(),
             run_id,
+            cfg.provider.is_tailscale().then(|| bin.to_path_buf()),
         ));
 
         if let Some(warning) = probe_local(&cfg.target).await {
@@ -471,6 +493,9 @@ impl Tunnels {
         if rt.run_id != run_id {
             return;
         }
+        if rt.provider.is_tailscale() {
+            return self.handle_tailscale_line(app, id, rt, line);
+        }
 
         // When the proxy records this run, its list is the one the window shows. The log-based
         // list numbers entries from 1 too, so its events would overwrite the proxy's entries.
@@ -523,11 +548,7 @@ impl Tunnels {
         }
         view.connections = rt.conns.len() as u32;
         if line.contains("Unable to reach the origin service") {
-            view.warning = Some(
-                "Cloudflare reached your computer, but nothing answered at the local address. \
-                 Is your server running?"
-                    .into(),
-            );
+            view.warning = Some(routed::UNREACHABLE_WARNING.into());
             changed = true;
         } else if let Some(msg) = error_message(&line) {
             if !rt.stopping && view.status != Status::Running {
@@ -545,12 +566,20 @@ impl Tunnels {
 
     /// Waits for the process to exit. While the local server looks down, it re-checks
     /// every few seconds so the warning disappears once the server comes up.
-    async fn watch<R: TauriRuntime>(self, app: AppHandle<R>, id: String, target: String, run_id: u64) {
+    /// `tailscale` is the CLI's path when this run uses Tailscale.
+    async fn watch<R: TauriRuntime>(
+        self,
+        app: AppHandle<R>,
+        id: String,
+        target: String,
+        run_id: u64,
+        tailscale: Option<PathBuf>,
+    ) {
         let mut tick: u32 = 0;
         let (success, description) = loop {
             tokio::time::sleep(POLL_INTERVAL).await;
             tick = tick.wrapping_add(1);
-            let (recheck, metrics) = {
+            let (recheck, metrics, proxy_counts) = {
                 let mut map = self.map();
                 let Some(rt) = map.get_mut(&id) else { return };
                 if rt.run_id != run_id {
@@ -562,11 +591,14 @@ impl Tunnels {
                     Ok(None) => {}
                     Err(e) => break (false, e.to_string()),
                 }
-                let metrics = (tick % METRICS_TICKS == 0 && rt.view.status == Status::Running)
-                    .then(|| rt.metrics.clone())
-                    .flatten();
-                (rt.view.warning.is_some() && tick % 12 == 0, metrics)
+                let count = tick % METRICS_TICKS == 0 && rt.view.status == Status::Running;
+                let metrics = rt.metrics.clone().filter(|_| count);
+                let proxy_counts = rt.capture.as_ref().filter(|_| count && tailscale.is_some()).map(|c| c.counts());
+                (rt.view.warning.is_some() && tick % 12 == 0, metrics, proxy_counts)
             };
+            if let Some(bin) = tailscale.as_ref().filter(|_| tick % TAILSCALE_TICKS == 0) {
+                self.check_tailscale(&app, &id, run_id, bin).await;
+            }
             if recheck && probe_local(&target).await.is_none() {
                 let mut map = self.map();
                 if let Some(rt) = map.get_mut(&id).filter(|rt| rt.run_id == run_id) {
@@ -577,7 +609,7 @@ impl Tunnels {
             }
             let counts = match metrics {
                 Some(addr) => fetch_metrics(&addr).await,
-                None => None,
+                None => proxy_counts,
             };
             if let Some(counts) = counts {
                 let mut map = self.map();
@@ -602,19 +634,27 @@ impl Tunnels {
         rt.child = None;
         child_guard::exited(rt.pid.take());
         rt.conns.clear();
+        // Nothing but Stop should end a Tailscale run, so even a clean exit is a failure.
+        let ended_well = success && !rt.provider.is_tailscale();
+        let program = rt.provider.program();
+        let reason = if rt.provider.is_tailscale() {
+            tailscale_start::exit_error(rt)
+        } else {
+            format!("cloudflared stopped unexpectedly ({description}).")
+        };
         let view = &mut rt.view;
         view.connections = 0;
         view.public_url = None;
-        if rt.stopping || success {
+        if rt.stopping || ended_well {
             *view = RuntimeView::default();
         } else {
             view.status = Status::Error;
             view.started_at = None;
             if view.error.is_none() {
-                view.error = Some(format!("cloudflared stopped unexpectedly ({description})."));
+                view.error = Some(reason);
             }
         }
-        rt.log(format!("[cloudfairy] cloudflared exited ({description})"));
+        rt.log(format!("[cloudfairy] {program} exited ({description})"));
         rt.metrics = None;
         rt.requests.end_run();
         rt.proxy = None;
@@ -795,7 +835,7 @@ async fn probe_local(target: &str) -> Option<String> {
     match tokio::time::timeout(Duration::from_millis(800), connect).await {
         Ok(Ok(())) => None,
         _ => Some(format!(
-            "Nothing is answering on {addr} yet. The public URL will show an error page until your local server is running."
+            "Nothing is answering on {addr} yet. The link will show an error page until your local server is running."
         )),
     }
 }

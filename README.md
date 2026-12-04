@@ -106,6 +106,10 @@ PC". Click **More info**, then **Run anyway**.
 - **Your own domain, if you want one.** Sign in to Cloudflare in Settings and a tunnel can use a
   fixed hostname such as `app.example.com` instead of a random link. Cloudfairy creates the
   Cloudflare tunnel and its DNS record the first time it starts.
+- **Tailscale, if you use it.** With [Tailscale](https://tailscale.com) installed and connected, a
+  tunnel can go through Tailscale Funnel (a public link) or stay inside your tailnet (only your
+  own devices can open it). The link is on your computer's `ts.net` name and stays the same
+  between starts. Pick it under "Share through" or in Edit.
 - **Keyboard shortcuts.** Ctrl/Cmd+N for a new tunnel, arrow keys to move between tunnels, Space
   to start or stop, Ctrl/Cmd+C to copy the link, `?` for the full list.
 - **Import and export** saved tunnels as a JSON file. Passwords, link commands, file actions,
@@ -147,6 +151,12 @@ lines stay out of the Logs view. The response line doesn't say which request it 
 Cloudfairy pairs it with the oldest unanswered request on the same connection. When several
 requests on one connection overlap, that pairing is a guess, and the status shows with a `?`.
 
+A Tailscale tunnel runs `tailscale funnel --https=<port> <proxy>`, or `tailscale serve` for a
+tailnet-only link. Both run in the foreground, so Tailscale stops sharing when the process ends,
+even after a crash. Cloudfairy picks a port that nothing else on your computer shares through
+Tailscale, remembers it for that tunnel, and leaves your other `serve` and `funnel` settings alone.
+These tunnels always use Cloudfairy's proxy, because Tailscale doesn't report requests.
+
 <details>
 <summary><b>Code layout and where files are stored</b></summary>
 
@@ -174,6 +184,7 @@ ui/ (HTML/CSS/JS) ──invoke──▶ src-tauri/src/main.rs (commands)
 | `src-tauri/src/share.rs` | The read-only file server for shared folders |
 | `src-tauri/src/ports.rs` | Finding listening ports for the suggestions |
 | `src-tauri/src/named.rs`, `tunnel/named_start.rs` | Cloudflare sign-in and named tunnels on your own domain |
+| `src-tauri/src/tailscale.rs`, `tunnel/tailscale_start.rs` | Tunnels through Tailscale Funnel and Serve |
 | `src-tauri/src/transfer.rs` | Importing and exporting saved tunnels |
 | `src-tauri/src/cli.rs`, `deep_link.rs`, `remote.rs` | The command line and `cloudfairy://` links |
 | `src-tauri/src/cloudflared.rs` | Finding the binary, reading its version, downloading from GitHub releases (`.tgz` on macOS) |
@@ -256,6 +267,8 @@ cd src-tauri
 cargo test                                         # unit tests: input parsing, log parsing, args
 cargo test -- --ignored quick_tunnel_end_to_end    # real tunnel through Cloudflare (needs network + cloudflared on PATH)
 cargo test -- --ignored folder_tunnel_end_to_end   # shares a folder through a real tunnel
+cargo test -- --ignored tailnet_tunnels_end_to_end # two tailnet-only tunnels through the real Tailscale
+cargo test -- --ignored funnel_tunnel_end_to_end   # a public Funnel link; puts your ts.net name in public certificate logs
 ```
 
 The end-to-end test opens a tunnel to an empty port and checks that the warning appears. Then it
@@ -274,6 +287,9 @@ starts a server on that port and checks that the warning clears. It fetches the 
 - **A tunnel with a password won't start**: the password needs Cloudfairy's proxy. Turn on "Route tunnels through Cloudfairy" in Settings, or remove the password in Edit.
 - **Request details show no bodies or Replay button**: the tunnel ran with "Route tunnels through Cloudfairy" off. Turn it on and start the tunnel again.
 - **A named tunnel says the domain isn't in your account**: the hostname has to be on a domain whose DNS Cloudflare manages, in the account you signed in with. To use a different account, delete the cert file shown in Settings and sign in again.
+- **A Tailscale tunnel asks you to turn something on**: Funnel and HTTPS are off in a new tailnet. Open the link on the tunnel's card and approve it. You have to be an admin of the tailnet.
+- **A Tailscale tunnel is refused on Linux**: by default only root can share. Run `sudo tailscale set --operator=$USER` once.
+- **All Funnel ports are in use**: Tailscale allows Funnel on ports 443, 8443 and 10000 only, so one computer can have three public Tailscale links at a time.
 
 Quick tunnels are meant for testing and sharing. They have no uptime guarantee, and the URL changes every time you start one.
 
@@ -312,6 +328,10 @@ servers, and only for these reasons:
 - **Your Cloudflare account**, only if you sign in for named tunnels. cloudflared opens the
   sign-in page in your browser, then creates, routes and deletes tunnels in that account when you
   ask it to.
+- **Tailscale**, only for tunnels you set to use it. The Tailscale app on your computer carries that
+  traffic, under Tailscale's [privacy policy](https://tailscale.com/privacy-policy). The first time
+  someone opens a `ts.net` link, Tailscale gets a certificate for it, and that lists your
+  computer's `ts.net` name in public certificate logs.
 
 Your tunnels and settings are stored only on your computer. Tunnel passwords are saved in plain
 text in the settings file. The request list, including request and response bodies, stays in

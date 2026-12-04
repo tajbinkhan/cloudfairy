@@ -67,7 +67,7 @@ function formatUptime(startedAt) {
   return `${h}h ${m % 60}m`;
 }
 
-// "reconnecting" is UI-only: cloudflared is running but has no live connection to Cloudflare.
+// "reconnecting" is UI-only: the tunnel's program runs, but Cloudflare or Tailscale is disconnected.
 function visualStatus(t) {
   return t.status === "running" && !t.connections ? "reconnecting" : t.status;
 }
@@ -87,6 +87,14 @@ function statusText(t) {
     default:
       return "Stopped";
   }
+}
+
+/** Error text with links to Tailscale's own pages, where some problems get fixed. */
+function errorHtml(text) {
+  return escapeHtml(text).replace(
+    /https:\/\/(?:login\.)?tailscale\.com\/[\w\-./?=&;%]*[\w\-/=]/g,
+    (url) => `<a href="${url}" data-action="error-link">${url}</a>`,
+  );
 }
 
 function logClass(line) {
@@ -165,6 +173,7 @@ function renderCard(t) {
   if (t.startOnOpen) tags.push("Starts with Cloudfairy");
   if (t.rewriteHost) tags.push("Host rewritten");
   if (t.named) tags.push(t.named.hostname);
+  tags.push(...tailscaleUi.cardTags(t));
   tags.push(...(window.proxyUi?.cardTags(t) ?? []));
   $(".card-target", el).textContent = tags.join(" · ");
   $(".status-text", el).textContent = statusText(t);
@@ -181,8 +190,7 @@ function renderCard(t) {
   link.textContent = t.publicUrl ?? "";
   link.href = t.publicUrl ?? "#";
   placeholder.hidden = !!t.publicUrl;
-  placeholder.textContent =
-    t.status === "starting" ? "Asking Cloudflare for a public URL…" : "Start the tunnel to get a public URL.";
+  placeholder.textContent = tailscaleUi.placeholder(t);
   $(".url-actions", el).hidden = !t.publicUrl;
 
   const warn = $(".notice.warn", el);
@@ -190,7 +198,7 @@ function renderCard(t) {
   warn.textContent = t.warning ?? "";
   const error = $(".notice.error", el);
   error.hidden = !t.error || t.status === "running";
-  error.textContent = t.error ?? "";
+  error.innerHTML = errorHtml(t.error ?? "");
 
   renderStats(t, el);
   $('[data-action="edit"]', el).disabled = active;
@@ -508,6 +516,9 @@ async function onCardClick(ev) {
     case "qr":
       if (t.publicUrl) showQr(t.publicUrl);
       break;
+    case "error-link":
+      invoke("open_url", { url: target.getAttribute("href") }).catch((e) => toast(errText(e)));
+      break;
     case "logs":
       toggleLogs(id, el);
       break;
@@ -538,7 +549,7 @@ function announceChange(before, t) {
   if (now !== was) {
     message = {
       running: t.publicUrl ? `${t.name} is live at ${t.publicUrl}` : `${t.name} is live`,
-      reconnecting: `${t.name} lost its connection to Cloudflare and is reconnecting`,
+      reconnecting: `${t.name} lost its connection to ${tailscaleUi.service(t)} and is reconnecting`,
       error: `${t.name} failed${t.error ? `: ${t.error}` : ""}`,
       stopped: `${t.name} stopped`,
     }[now] ?? null;
@@ -589,11 +600,11 @@ function openEdit(t) {
 }
 
 async function saveEdit() {
-  if (await window.cfFolder?.saveEdit(editingId)) return;
   try {
     await window.lifecycleUi?.save(editingId);
     await saveLinkFields(editingId);
-    const view = await invoke("update_tunnel", {
+    const folderView = await window.cfFolder?.saveEdit(editingId);
+    const view = folderView ?? await invoke("update_tunnel", {
       id: editingId,
       name: $("#edit-name").value,
       target: $("#edit-target").value,
@@ -768,6 +779,7 @@ async function openSettings() {
   $("#settings-dialog").showModal();
   refreshCloudflared();
   refreshAccount();
+  tailscaleUi.refresh();
 }
 
 async function saveSettings() {

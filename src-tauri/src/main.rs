@@ -20,6 +20,7 @@ mod proxy_cmds;
 mod requests;
 mod settings;
 mod share;
+mod tailscale;
 mod transfer;
 mod tunnel;
 
@@ -136,15 +137,17 @@ async fn start_one(app: &AppHandle, id: &str) -> CmdResult<TunnelView> {
         .find(|t| t.id == id)
         .cloned()
         .ok_or("Tunnel not found.")?;
-    let (bin, _) = cloudflared::resolve(app, settings.cloudflared_path.as_deref())?;
+    let bin = if cfg.provider.is_tailscale() {
+        tailscale::resolve()?
+    } else {
+        cloudflared::resolve(app, settings.cloudflared_path.as_deref())?.0
+    };
+    let route = settings.route_through_proxy;
     if cfg.kind == TunnelKind::Folder {
-        share::start(app, &state.tunnels, &cfg, &bin, &settings.protocol, settings.route_through_proxy).await?;
+        share::start(app, &state.tunnels, &cfg, &bin, &settings.protocol, route).await?;
         return Ok(state.tunnels.view(cfg));
     }
-    state
-        .tunnels
-        .start(app, &cfg, &bin, &settings.protocol, settings.route_through_proxy)
-        .await?;
+    state.tunnels.start(app, &cfg, &bin, &settings.protocol, route).await?;
     Ok(state.tunnels.view(cfg))
 }
 
@@ -416,6 +419,8 @@ fn main() {
             proxy_cmds::update_tunnel_proxy,
             proxy_cmds::get_proxy_settings,
             proxy_cmds::save_proxy_settings,
+            tailscale::tailscale_info,
+            tailscale::set_tunnel_provider,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Cloudfairy");

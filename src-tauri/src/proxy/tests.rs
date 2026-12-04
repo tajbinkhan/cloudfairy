@@ -629,3 +629,12 @@ async fn stops_listening_and_closes_streams_when_dropped() {
     }
     assert!(refused, "the listener is closed");
 }
+
+#[tokio::test]
+async fn reads_the_visitor_from_tailscales_header() {
+    let h = harness(|c| c.tailscale = true).await;
+    // Tailscale sets X-Forwarded-For itself, but passes a visitor's Cf-* headers through.
+    h.get("/hello").header("x-forwarded-for", "198.51.100.9").send().await.unwrap();
+    let e = h.entry(|e| e.status == Some(200)).await;
+    assert_eq!((e.ip.as_deref(), e.country), (Some("198.51.100.9"), None));
+}
