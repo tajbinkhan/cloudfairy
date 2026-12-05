@@ -1,0 +1,91 @@
+/* The side panel: every tunnel, with its port, requests and live time (side.js). */
+.side { display: flex; flex-direction: column; min-height: 0; background: var(--side); border-right: 1px solid var(--border); }
+.side-brand { display: flex; align-items: center; gap: 8px; flex: none; height: 56px; padding: 0 12px 0 16px; font-weight: 600; }
+.side-brand img { border-radius: 6px; }
+.side-brand .icon-btn { margin-left: auto; }
+
+.side-new, .side-item {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.side-new { display: flex; align-items: center; gap: 6px; flex: none; height: 36px; margin: 0 8px; padding: 0 8px; font-weight: 500; }
+.side-new svg { width: 16px; height: 16px; color: var(--accent); }
+.side-new:hover, .side-item:hover { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+.side-new[aria-current="true"], .side-item[aria-current="true"] { background: var(--surface-2); }
+.side-new:focus-visible, .side-item:focus-visible { outline-offset: -2px; }
+
+.side-actions { display: flex; align-items: center; flex: none; height: 28px; margin: 12px 8px 4px 18px; color: var(--muted); font-size: 13px; }
+.side-actions span { margin-right: auto; }
+
+.side-list { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px; }
+/* Two lines per tunnel: name and port, then requests and live time under them. */
+.side-item {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 10px;
+  width: 100%;
+  height: 52px;
+  margin-bottom: 2px;
+  padding: 6px 10px;
+}
+.side-name, .side-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-name { font-weight: 500; }
+.side-port { justify-self: end; color: var(--text-2); font: 12px/20px var(--mono); }
+.side-port svg { display: block; width: 16px; height: 16px; }
+.side-sub, .side-time { color: var(--muted); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.side-item[aria-current="true"] :is(.side-sub, .side-time) { color: var(--text-2); }
+.side-sub { grid-column: 2; }
+.side-time { justify-self: end; white-space: nowrap; }
+.side-sub .short { display: none; }
+.side-sub .failed { color: var(--err); }
+.side-item[data-status="stopped"] .side-name { color: var(--text-2); font-weight: 400; }
+.side-item:is([data-status="starting"], [data-status="reconnecting"], [data-status="restarting"]) .side-sub { color: var(--warn); }
+.side-item[data-status="error"] .side-sub { color: var(--err); }
+
+/* Status dot, here and in the open tunnel. Stopped is hollow, so color isn't the only sign. */
+.dot { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--muted); flex: none; }
+[data-status="running"] .dot { background: var(--ok); box-shadow: none; }
+:is([data-status="starting"], [data-status="reconnecting"], [data-status="restarting"]) .dot { background: var(--warn); box-shadow: none; }
+[data-status="error"] .dot { background: var(--err); box-shadow: none; }
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.chip:hover { color: var(--text); }
+.chip:focus-visible { outline-offset: -2px; }
+.chip-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.chip[data-state="ok"] .chip-dot { background: var(--ok); }
+.chip[data-state="missing"] .chip-dot { background: var(--err); }
+
+/* Narrow window: port, requests and live time, stacked. The name is in the tooltip. */
+@media (max-width: 800px) {
+  .side-brand { gap: 8px; padding: 0 10px 0 16px; }
+  .side-brand > span, .side-new span, .side-name, .side-sub .long, .side-time:empty, #tunnel-count { display: none; }
+  .side-new { justify-content: center; }
+  .side-actions { flex-direction: column; height: auto; margin: 4px 8px; }
+  .side-actions .btn:disabled { display: none; }
+  .side-item { grid-template-columns: 8px minmax(0, 1fr); gap: 0 8px; height: auto; min-height: 44px; padding: 6px 4px 6px 10px; }
+  .side-port, .side-time { justify-self: start; }
+  .side-time { grid-column: 2; }
+  .side-sub .short { display: inline; }
+  .chip { justify-content: center; padding: 0; }
+  .chip span:last-child { font-size: 12px; overflow: hidden; width: 0; position: absolute; }
+}

@@ -32,6 +32,7 @@
     byId("name").value = "";
     tunnels.set(view.id, view);
     renderCard(view);
+    sidePanel.select(view.id, { focus: true });
     startTunnel(view.id);
   }
 

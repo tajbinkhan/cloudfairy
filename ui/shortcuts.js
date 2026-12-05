@@ -1,6 +1,6 @@
 "use strict";
 
-// Keyboard shortcuts. Uses tunnels, toast and $ from app.js, and drives the cards by clicking
+// Keyboard shortcuts. Uses tunnels, toast and $ from app.js, and drives the open tunnel by clicking
 // their buttons, so every shortcut goes through the same code as the mouse.
 (() => {
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -9,15 +9,15 @@
 
   const SHORTCUTS = [
     [[MOD, "N"], "Add a tunnel"],
-    [["Tab"], "Move to the next tunnel or button"],
+    [["Tab"], "Move to the next button or field"],
     [["↑", "↓"], "Move between tunnels"],
     [["Space"], "Start or stop the tunnel"],
     [[MOD, "C"], "Copy its public link"],
     [["O"], "Open its link in your browser"],
-    [["L"], "Show or hide its logs"],
-    [["R"], "Show or hide its requests"],
+    [["L"], "Show its logs"],
+    [["R"], "Show its requests"],
     [["?"], "Show these shortcuts"],
-    [["Esc"], "Close a dialog"],
+    [["Esc"], "Close a dialog, menu or request"],
   ];
 
   function buildHelp() {
@@ -29,7 +29,7 @@
     dialog.innerHTML = `
       <form method="dialog">
         <h2>Keyboard shortcuts</h2>
-        <p class="hint">Select a tunnel with Tab or a click, then use its keys.</p>
+        <p class="hint">These keys work on the tunnel that is open. The arrow keys and Space need the tunnel list focused.</p>
         <dl class="shortcut-list">
           ${SHORTCUTS.map(([keys, what]) => `<dt>${kbd(keys)}</dt><dd>${escapeHtml(what)}</dd>`).join("")}
         </dl>
@@ -48,21 +48,9 @@
   }
 
   function focusComposer() {
-    const input = $("#target");
-    input.scrollIntoView({ block: "nearest" });
-    input.focus();
-    input.select();
+    sidePanel.select(null, { focus: true });
+    $("#target").select();
   }
-
-  // Cards take focus, so Tab stops on them and the keys below know which tunnel is meant.
-  function makeFocusable(card) {
-    if (card.tabIndex !== 0) card.tabIndex = 0;
-  }
-  const list = $("#list");
-  for (const card of list.children) makeFocusable(card);
-  new MutationObserver((records) => {
-    for (const r of records) for (const node of r.addedNodes) if (node.classList?.contains("card")) makeFocusable(node);
-  }).observe(list, { childList: true });
 
   function isTyping(el) {
     return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
@@ -70,15 +58,6 @@
 
   function press(card, selector) {
     $(selector, card)?.click();
-  }
-
-  function moveFocus(card, step) {
-    const cards = [...list.querySelectorAll(":scope > .card")];
-    const next = cards[cards.indexOf(card) + step];
-    if (next) {
-      next.focus();
-      next.scrollIntoView({ block: "nearest" });
-    }
   }
 
   function withLink(card, selector) {
@@ -108,8 +87,9 @@
       return;
     }
 
-    const card = e.target.closest?.("#list > .card");
+    const card = sidePanel.selected() && cardFor(sidePanel.selected());
     if (!card) return;
+    const inList = Boolean(e.target.closest?.(".side-item"));
     if (mod && !e.shiftKey && key === "c") {
       // Selected text copies as usual.
       if (window.getSelection()?.toString()) return;
@@ -119,14 +99,25 @@
     }
     if (modPressed(e) || e.altKey || e.shiftKey) return;
     switch (key) {
+      case "Escape": {
+        const menu = $(".menu[open]", card);
+        if (menu) {
+          menu.open = false;
+          $("summary", menu).focus();
+        } else {
+          press(card, '.req-detail:not([hidden]) [data-action="close-request"]');
+        }
+        break;
+      }
       case "ArrowDown":
       case "ArrowUp":
+        if (!inList) return;
         e.preventDefault();
-        moveFocus(card, key === "ArrowDown" ? 1 : -1);
+        sidePanel.move(key === "ArrowDown" ? 1 : -1);
         break;
       case " ":
-        // On a button inside the card, Space presses that button instead.
-        if (e.target !== card) return;
+        // On any other button, Space presses that button.
+        if (!inList) return;
         e.preventDefault();
         press(card, '[data-action="toggle"]');
         break;

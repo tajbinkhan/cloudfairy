@@ -41,15 +41,8 @@
     return `Stops in ${formatLeft(secondsUntil(st.stopAt))}`;
   }
 
-  // The card template lives in app.js, so the extra elements are added here.
   function parts(el) {
-    let timer = $(".lc-timer", el);
-    if (!timer) {
-      timer = document.createElement("span");
-      timer.className = "lc-timer";
-      timer.hidden = true;
-      $(".card-foot .spacer", el).before(timer);
-    }
+    const timer = $(".lc-timer", el);
     let note = $(".lc-note", el);
     if (!note) {
       note = document.createElement("p");
@@ -96,7 +89,10 @@
       const el = cardFor(id);
       if (!t || !el) continue;
       const restart = restartText(t);
-      if (restart) $(".status-text", el).textContent = restart;
+      if (restart) {
+        $(".status-text", el).textContent = restart;
+        sidePanel.render(t, el);
+      }
       const stop = stopText(t);
       if (stop) $(".lc-timer", el).textContent = stop;
     }

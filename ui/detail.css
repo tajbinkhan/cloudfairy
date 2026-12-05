@@ -1,0 +1,159 @@
+/* The open tunnel: its link, traffic, and the Requests and Logs tabs. */
+.list { display: contents; }
+.card { display: flex; flex-direction: column; flex: 1 0 0; min-height: 440px; }
+
+.card-head { display: flex; align-items: center; gap: 8px; flex: none; min-height: 56px; padding: 8px 16px 8px 24px; }
+.card-titles { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 1; }
+.card-titles h2 { flex: 0 1 auto; min-width: 64px; overflow: hidden; font-size: 16px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.card-target { flex: 1 1 0; min-width: 0; overflow: hidden; color: var(--muted); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+:is([data-status="starting"], [data-status="reconnecting"], [data-status="restarting"]) .status { color: var(--warn); }
+[data-status="error"] .status { color: var(--err); }
+/* While it runs, "Live for" below says the same. */
+.card[data-status="running"] .status { display: none; }
+
+.menu { position: relative; }
+.menu summary { list-style: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu[open] summary { background: var(--surface-2); color: var(--text); }
+.menu-items {
+  position: absolute;
+  z-index: 10;
+  top: 38px;
+  right: 0;
+  width: max-content;
+  min-width: 176px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--float);
+}
+.menu-items .btn { justify-content: flex-start; width: 100%; height: 32px; padding: 0 10px; border-radius: 8px; font-weight: 400; }
+.menu-items .btn.danger { color: var(--err); }
+
+.url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: 48px;
+  margin: 0 24px;
+  padding: 0 6px 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.public-url { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-family: var(--mono); font-size: 14px; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+/* The part people read out is dark. The scheme and the shared domain are quiet. */
+.public-url span { color: var(--muted); }
+.public-url:hover { text-decoration: underline; text-underline-offset: 3px; }
+.url-placeholder { flex: 1; color: var(--muted); }
+.url-actions { display: flex; align-items: center; gap: 4px; }
+.url-actions .btn { height: 34px; border-radius: 7px; }
+.card > .notice { flex: none; margin: 12px 24px 0; }
+
+.traffic { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 32px; flex: none; margin: 20px 24px 0; }
+.stats { display: flex; gap: 24px; margin: 0; }
+.stats dt { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.stats dd { margin: 0; font-size: 24px; line-height: 32px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats .failed { color: var(--err); }
+
+.tabs { display: flex; align-items: center; gap: 20px; flex: none; margin-top: 12px; padding: 0 24px; border-bottom: 1px solid var(--border); }
+.tabs button { height: 36px; padding: 0; border: 0; background: transparent; color: var(--text-2); font: inherit; cursor: pointer; }
+.tabs button:hover { color: var(--text); }
+.tabs button[aria-selected="true"] { color: var(--text); font-weight: 500; box-shadow: inset 0 -2px 0 var(--accent); }
+
+.logs {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 16px 24px;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--inset);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.logs .err { color: var(--err); }
+.logs .wrn { color: var(--warn); }
+.logs .app { color: var(--accent); }
+
+/* ---------- requests ---------- */
+.requests { --pane: clamp(320px, 45%, 560px); position: relative; display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+.requests-empty { padding: 24px; color: var(--muted); }
+.req-list { flex: 1; min-height: 0; margin: 0; padding: 0 12px 12px; overflow: auto; list-style: none; }
+.req-row {
+  display: grid;
+  grid-template-columns: 64px 56px minmax(0, 1fr) 52px 56px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.req-row:hover, .req-row[aria-expanded="true"] { background: var(--surface-2); }
+.req-row:focus-visible { outline-offset: -2px; }
+.req-time, .req-dur { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.req-dur, .req-status { text-align: right; }
+.req-method, .req-path, .req-status { font-family: var(--mono); font-size: 12px; }
+.req-method { color: var(--text-2); }
+.req-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.req-status.s-ok { color: var(--ok); }
+.req-status.s-redirect, .req-status.s-wait { color: var(--muted); }
+.req-status.s-warn { color: var(--warn); }
+.req-status.s-err { color: var(--err); font-weight: 600; }
+.req-status.guess { text-decoration: underline dotted; text-underline-offset: 3px; }
+
+/* The open request's detail stays inside its row in the page, and shows as a pane on the right.
+   It is placed against .requests, so the list scrolls without it. */
+.req-detail {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--pane);
+  padding: 0 16px 20px;
+  overflow: auto;
+  border-left: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 13px;
+}
+.requests:has(li:not([hidden]) > .req-row[aria-expanded="true"]) { padding-right: var(--pane); }
+.requests:has(li:not([hidden]) > .req-row[aria-expanded="true"]) .req-row { grid-template-columns: 60px 48px minmax(0, 1fr) 52px; gap: 8px; }
+.requests:has(li:not([hidden]) > .req-row[aria-expanded="true"]) .req-dur { display: none; }
+.req-detail-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; height: 44px; margin-right: -8px; background: var(--bg); font-family: var(--mono); }
+.req-detail-head span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.req-detail h4 { margin: 16px 0 6px; color: var(--text-2); font-size: 13px; font-weight: 500; }
+.req-detail dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; }
+.req-detail dt { color: var(--muted); }
+.req-detail dd { margin: 0; overflow-wrap: anywhere; }
+.req-headers dt, .req-headers dd { font-family: var(--mono); font-size: 12px; }
+.req-detail .req-headers { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.req-headers dt { overflow-wrap: anywhere; }
+
+@media (max-width: 800px) {
+  .card-head { padding-left: 16px; }
+  .url-row { margin: 0 16px; }
+  .url-actions .btn span { display: none; }
+  .card > .notice { margin: 12px 16px 0; }
+  .traffic { gap: 20px; margin: 16px 16px 0; }
+  .stats { gap: 16px; }
+  .stats dd { font-size: 20px; line-height: 28px; }
+  .tabs { padding: 0 16px; }
+  .logs { margin: 12px 16px; }
+  .req-list { padding: 0 4px 8px; }
+  /* No room for two panes: the request covers the list until it's closed. */
+  .requests { --pane: 100%; }
+  .requests:has(li:not([hidden]) > .req-row[aria-expanded="true"]) { padding-right: 0; }
+  .req-detail { border-left: 0; }
+}

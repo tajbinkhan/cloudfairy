@@ -184,21 +184,23 @@ window.proxyUi = (() => {
     }
     const parts = [];
     if (e.replayOf != null) parts.push(`<p class="req-replay" data-replay-of="${e.replayOf}">Sent again with Replay.</p>`);
-    if (e.responseHeaders?.length) {
-      parts.push(`<h4>Response headers</h4><dl class="req-headers">${dl(e.responseHeaders)}</dl>`);
-    }
     parts.push(bodyHtml("Request body", e, "request", e.requestBody));
     if (e.responseBody) {
       parts.push(bodyHtml("Response body", e, "response", e.responseBody));
     } else if (e.status != null && e.status !== 101 && !e.error) {
       parts.push(`<h4>Response body</h4><p class="body-meta">Still arriving.</p>`);
     }
-    parts.push(`
-      <div class="req-actions">
-        <button class="btn small" type="button" data-proxy-action="replay" data-entry="${e.id}">Replay</button>
-        <span class="hint">Sends this request to your app again and adds the result to the list.</span>
-      </div>`);
+    if (e.responseHeaders?.length) {
+      parts.push(`<h4>Response headers</h4><dl class="req-headers">${dl(e.responseHeaders)}</dl>`);
+    }
     return parts.join("");
+  }
+
+  /** The Replay button, for a request the proxy recorded. */
+  function replayHtml(e) {
+    if (!e.proxied) return "";
+    return `<button class="btn small" type="button" data-proxy-action="replay" data-entry="${e.id}"
+      title="Sends this request to your app again and adds the result to the list">Replay</button>`;
   }
 
   function pretty(text, contentType) {
@@ -275,5 +277,5 @@ window.proxyUi = (() => {
     for (const t of tunnels.values()) renderCard(t);
   });
 
-  return { fillSettings, saveSettings, fillEdit, syncEdit, saveEdit, cardTags, detailHtml };
+  return { fillSettings, saveSettings, fillEdit, syncEdit, saveEdit, cardTags, detailHtml, replayHtml };
 })();

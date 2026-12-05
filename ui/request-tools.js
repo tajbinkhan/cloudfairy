@@ -40,7 +40,8 @@ function requestFilterHtml() {
       <select class="req-filter-status" aria-label="Status">${statuses}</select>
       <span class="req-filter-count" aria-live="polite"></span>
       <button class="btn ghost small" type="button" data-req-tool="clear-filter" hidden>Clear filters</button>
-      <button class="btn small" type="button" data-req-tool="export-har" title="Save the requests shown here as a HAR file">Export HAR</button>
+      <button class="btn ghost small" type="button" data-req-tool="export-har" title="Save the requests shown here as a HAR file">Export HAR</button>
+      <button class="btn ghost small" type="button" data-action="clear-requests">Clear</button>
     </div>
     <p class="req-no-match" hidden>No requests match these filters.</p>`;
 }
@@ -191,10 +192,8 @@ function requestCurlHtml(e) {
   ];
   if (e.size) notes.push("The body isn't recorded, so the command sends none.");
   return `
-    <div class="req-curl">
-      <button class="btn small" type="button" data-req-tool="copy-curl">Copy as cURL</button>
-      <span class="req-curl-note">${escapeHtml(notes.join(" "))}</span>
-    </div>`;
+    <button class="btn small" type="button" data-req-tool="copy-curl">Copy as cURL</button>
+    <p class="req-curl-note">${escapeHtml(notes.join(" "))}</p>`;
 }
 
 async function copyCurl(btn) {

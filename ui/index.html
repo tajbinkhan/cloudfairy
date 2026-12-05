@@ -6,6 +6,8 @@
   <title>Cloudfairy</title>
   <meta name="description" content="Cloudfairy: desktop app for Cloudflare quick tunnels. Share a local port with a public trycloudflare.com link." />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="side.css" />
+  <link rel="stylesheet" href="detail.css" />
   <link rel="stylesheet" href="request-tools.css" />
   <link rel="stylesheet" href="lifecycle.css" />
   <link rel="stylesheet" href="extras.css" />
@@ -16,18 +18,25 @@
   <link rel="stylesheet" href="proxy.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <img src="icon.png" alt="" width="28" height="28" />
+  <nav class="side" aria-label="Tunnels">
+    <div class="side-brand">
+      <img src="icon.png" alt="" width="24" height="24" />
       <span>Cloudfairy</span>
+      <button id="open-settings" class="icon-btn" type="button" title="Settings" aria-label="Settings"></button>
     </div>
+    <button id="new-tunnel" class="side-new" type="button" title="New tunnel" aria-label="New tunnel"><span>New tunnel</span></button>
+    <div id="list-actions" class="side-actions" hidden>
+      <span id="tunnel-count"></span>
+      <button id="start-all" class="btn ghost small" type="button">Start all</button>
+      <button id="stop-all" class="btn ghost small" type="button">Stop all</button>
+    </div>
+    <div id="side-list" class="side-list"></div>
     <button id="cf-chip" class="chip" type="button" title="cloudflared status">
       <span class="chip-dot"></span><span id="cf-chip-text">Checking cloudflared…</span>
     </button>
-    <button id="open-settings" class="icon-btn" type="button" title="Settings" aria-label="Settings"></button>
-  </header>
+  </nav>
 
-  <main class="page">
+  <main class="main">
     <section id="app-update" class="setup" hidden>
       <div class="setup-text">
         <h2 id="app-update-title">A new version of Cloudfairy is available</h2>
@@ -52,48 +61,44 @@
       <div class="progress" data-cf hidden><div class="progress-bar"></div><span class="progress-text"></span></div>
     </section>
 
-    <form id="composer" class="composer" autocomplete="off">
-      <div class="composer-fields">
-        <label class="field grow">
-          <span>Local port or address</span>
-          <input id="target" name="target" placeholder="3000 or localhost:5173" spellcheck="false" required />
-        </label>
-        <label class="field">
-          <span>Name <em>(optional)</em></span>
-          <input id="name" name="name" placeholder="My app" />
-        </label>
-        <label class="field" id="provider-field" hidden>
-          <span>Share through</span>
-          <select id="provider">
-            <option value="cloudflare">Cloudflare</option>
-            <option value="funnel">Tailscale Funnel</option>
-            <option value="tailnet">My tailnet only</option>
-          </select>
-        </label>
-        <label class="field" id="domain-field" hidden>
-          <span>Your domain <em>(optional)</em></span>
-          <input id="hostname" name="hostname" placeholder="app.example.com" spellcheck="false" />
-        </label>
-        <button class="btn primary" type="submit">Create tunnel</button>
-        <button id="share-folder" class="btn" type="button">Share a folder</button>
-      </div>
-      <p id="composer-error" class="form-error" role="alert"></p>
-    </form>
+    <section id="new-view" class="new-view" hidden>
+      <h1 id="new-title">New tunnel</h1>
+      <p>Type the port your app runs on and get a public link. You don't need a Cloudflare account.</p>
+      <form id="composer" class="composer" autocomplete="off">
+        <div class="composer-fields">
+          <label class="field grow">
+            <span>Local port or address</span>
+            <input id="target" name="target" placeholder="3000 or localhost:5173" spellcheck="false" required />
+          </label>
+          <label class="field">
+            <span>Name <em>(optional)</em></span>
+            <input id="name" name="name" placeholder="My app" />
+          </label>
+          <label class="field" id="provider-field" hidden>
+            <span>Share through</span>
+            <select id="provider">
+              <option value="cloudflare">Cloudflare</option>
+              <option value="funnel">Tailscale Funnel</option>
+              <option value="tailnet">My tailnet only</option>
+            </select>
+          </label>
+          <label class="field" id="domain-field" hidden>
+            <span>Your domain <em>(optional)</em></span>
+            <input id="hostname" name="hostname" placeholder="app.example.com" spellcheck="false" />
+          </label>
+          <div class="composer-buttons">
+            <button class="btn primary" type="submit">Create tunnel</button>
+            <button id="share-folder" class="btn" type="button">Share a folder</button>
+          </div>
+        </div>
+        <p id="composer-error" class="form-error" role="alert"></p>
+      </form>
+    </section>
 
-    <div id="list-actions" class="list-actions" hidden>
-      <button id="start-all" class="btn small" type="button">Start all</button>
-      <button id="stop-all" class="btn small" type="button">Stop all</button>
-    </div>
+    <!-- One card per tunnel. Only the one selected in the side panel is shown. -->
     <section id="list" class="list"></section>
     <!-- Status changes are announced from here; the cards themselves update every second. -->
     <div id="announcer" class="sr-only" aria-live="polite"></div>
-
-    <section id="empty" class="empty" hidden>
-      <div class="empty-art" aria-hidden="true"></div>
-      <h2>Share something running on your computer</h2>
-      <p>Type the port your app runs on (for example <code>3000</code>) and Cloudfairy gives you a public
-        <code>trycloudflare.com</code> link anyone can open. No Cloudflare account needed.</p>
-    </section>
   </main>
 
   <dialog id="settings-dialog" class="dialog">
@@ -193,7 +198,7 @@
       <h2>Edit tunnel</h2>
       <label class="field">
         <span>Name</span>
-        <input id="edit-name" />
+        <input id="edit-name" autofocus />
       </label>
       <label class="field">
         <span>Local port or address</span>
@@ -327,6 +332,7 @@
   <script src="folder.js"></script>
   <script src="sparkline.js"></script>
   <script src="tailscale.js"></script>
+  <script src="side.js"></script>
   <script src="app.js"></script>
   <script src="lifecycle.js"></script>
   <script src="shortcuts.js"></script>
@@ -334,5 +340,7 @@
   <script src="remote.js"></script>
   <script src="named.js"></script>
   <script src="proxy.js"></script>
+  <!-- Last, because the scripts above add fields to the dialogs. -->
+  <script src="sections.js"></script>
 </body>
 </html>
