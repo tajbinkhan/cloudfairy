@@ -50,12 +50,15 @@
   // Adds cards for tunnels saved outside the window, by a link or the command line.
   async function addNewCards() {
     const list = await invoke("list_tunnels");
+    const wasEmpty = tunnels.size === 0;
     for (const t of list) {
       if (tunnels.has(t.id)) continue;
       tunnels.set(t.id, t);
       renderCard(t);
     }
     updateEmpty();
+    // The first tunnel replaces the new tunnel form, unless something is typed there.
+    if (wasEmpty && tunnels.size && !$("#target").value) sidePanel.select([...tunnels.keys()].pop());
   }
 
   async function takeItems() {

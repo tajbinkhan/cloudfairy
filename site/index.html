@@ -23,14 +23,14 @@
   <meta property="og:image" content="https://tajbinkhan.github.io/cloudfairy/og-image.png" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="640" />
-  <meta property="og:image:alt" content="Cloudfairy: turn localhost:3000 into a public trycloudflare.com link" />
+  <meta property="og:image:alt" content="Cloudfairy: share localhost with a public link in one click. The app window lists five tunnels and the requests to one of them." />
 
   <!-- Twitter / X -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Cloudfairy – Share localhost with one click" />
   <meta name="twitter:description" content="A free desktop app for Cloudflare quick tunnels. Type a port, get a public HTTPS link." />
   <meta name="twitter:image" content="https://tajbinkhan.github.io/cloudfairy/og-image.png" />
-  <meta name="twitter:image:alt" content="Cloudfairy: turn localhost:3000 into a public trycloudflare.com link" />
+  <meta name="twitter:image:alt" content="Cloudfairy: share localhost with a public link in one click. The app window lists five tunnels and the requests to one of them." />
 
   <!-- Icons -->
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
@@ -160,28 +160,65 @@
     .btn.primary { background: linear-gradient(135deg, var(--accent-2), #e8467c); color: #fff; border-color: transparent; }
     .btn:hover { filter: brightness(1.05); }
 
-    .hero { padding: 72px 0 56px; display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; }
+    .hero { padding-block: 72px 56px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; align-items: center; }
     .eyebrow { font-size: 14px; font-weight: 600; color: var(--accent); letter-spacing: .02em; margin: 0 0 12px; }
     h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 18px; }
     .lede { font-size: 19px; color: var(--muted); margin: 0 0 28px; max-width: 34em; }
     .ctas { display: flex; flex-wrap: wrap; gap: 12px; }
     .platforms { margin-top: 16px; font-size: 14px; color: var(--muted); }
 
-    /* Illustration of the app window */
-    .window { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
-    .window-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 600; }
-    .window-bar img { border-radius: 5px; }
-    .window-body { padding: 16px; display: grid; gap: 12px; background: var(--bg); }
-    .fake-input { display: flex; gap: 8px; }
-    .fake-input span { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-family: var(--mono); font-size: 13px; }
-    .fake-input b { background: linear-gradient(135deg, var(--accent-2), #e8467c); color: #fff; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
-    .card { background: var(--surface); border: 1px solid color-mix(in srgb, var(--ok) 40%, var(--border)); border-radius: 12px; padding: 14px; }
-    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .card h3 { font-size: 15px; margin: 0; }
-    .card small { color: var(--muted); font-family: var(--mono); }
-    .status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ok); }
-    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 20%, transparent); }
-    .url { margin-top: 10px; font-family: var(--mono); font-size: 13px; background: var(--surface-2); border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere; }
+    /* Drawing of the app window, in the app's own colors (ui/styles.css) */
+    .window {
+      --app-bg: #ffffff; --app-side: #f5f5f5; --app-active: #ececed; --app-line: #17171717; --app-line-2: #1717172e;
+      --app-text: #171717; --app-muted: #6c6c70; --app-ok: #1b7f47; --app-err: #c62f2f;
+      margin: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--app-bg); color: var(--app-text);
+      box-shadow: var(--shadow); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .window-body { display: grid; grid-template-columns: 146px minmax(0, 1fr); }
+    .w-side { padding: 12px 6px; background: var(--app-side); border-right: 1px solid var(--app-line); }
+    .w-brand { display: flex; align-items: center; gap: 7px; padding: 0 8px 12px; font-size: 13px; font-weight: 600; }
+    .w-brand img { border-radius: 5px; }
+    .w-new { padding: 0 8px 12px; font-weight: 500; }
+    .w-new i { margin-right: 7px; color: #e8467c; font-size: 16px; font-style: normal; vertical-align: -1px; }
+    .w-item { display: grid; grid-template-columns: 7px minmax(0, 1fr) auto; align-items: center; gap: 2px 7px; padding: 7px 8px; border-radius: 7px; }
+    .w-item.on { background: var(--app-active); }
+    .w-item b { overflow: hidden; font-weight: 500; text-overflow: ellipsis; }
+    .w-item small { grid-column: 2; color: var(--app-muted); font-size: 11px; }
+    .w-item small + small { grid-column: 3; justify-self: end; }
+    .w-item code { padding: 0; background: none; font-size: 11px; }
+    .w-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--app-ok); }
+    .w-dot.off { background: none; box-shadow: inset 0 0 0 1.5px var(--app-muted); }
+    .w-main { padding: 12px 0 0; }
+    .w-head, .w-link, .w-stats { display: flex; align-items: center; gap: 8px; margin: 0 12px; }
+    .w-head b { font-size: 14px; font-weight: 600; }
+    .w-head span { flex: 1; min-width: 0; overflow: hidden; color: var(--app-muted); text-overflow: ellipsis; }
+    .w-head i { padding: 4px 10px; border: 1px solid var(--app-line-2); border-radius: 7px; font-style: normal; font-weight: 500; }
+    .w-link { margin-top: 10px; padding: 4px 4px 4px 9px; border: 1px solid var(--app-line-2); border-radius: 9px; }
+    .w-link span { flex: 1; min-width: 0; overflow: hidden; font-family: var(--mono); font-size: 11px; text-overflow: ellipsis; }
+    .w-link span i { color: var(--app-muted); font-style: normal; }
+    .w-link b { padding: 5px 10px; border-radius: 6px; background: linear-gradient(135deg, var(--accent-2), #e8467c); color: #fff; font-weight: 600; }
+    .w-stats { align-items: end; gap: 14px; margin-top: 14px; color: var(--app-muted); font-size: 11px; }
+    .w-stats b { display: block; color: var(--app-text); font-size: 18px; line-height: 22px; font-weight: 500; }
+    .w-stats svg { flex: 1; min-width: 0; height: 36px; }
+    .w-tabs { display: flex; gap: 14px; margin-top: 12px; padding: 0 12px; border-bottom: 1px solid var(--app-line); color: var(--app-muted); }
+    .w-tabs b { padding-bottom: 7px; box-shadow: inset 0 -2px 0 #e8467c; color: var(--app-text); font-weight: 500; }
+    .w-reqs { padding: 6px 12px 10px; font-family: var(--mono); font-size: 11px; line-height: 23px; }
+    .w-reqs div { display: grid; grid-template-columns: 38px minmax(0, 1fr) 26px 42px; gap: 8px; }
+    .w-reqs span { overflow: hidden; text-overflow: ellipsis; }
+    .w-reqs span:first-child, .w-reqs span:last-child { color: var(--app-muted); }
+    .w-reqs span:last-child { text-align: right; }
+    .w-ok { color: var(--app-ok); }
+    .w-err, .w-stats .w-err { color: var(--app-err); }
+    @media (prefers-color-scheme: dark) {
+      .window {
+        --app-bg: #161617; --app-side: #0f0f10; --app-active: #29292b; --app-line: #ededed17; --app-line-2: #ededed30;
+        --app-text: #ededed; --app-muted: #929298; --app-ok: #4cc38a; --app-err: #ff7b78;
+      }
+    }
+
+    .shot { margin: 0 0 40px; }
+    .shot img { display: block; width: 100%; height: auto; }
+    .shot figcaption { color: var(--muted); font-size: 15px; text-align: center; }
 
     section { padding: 56px 0; }
     section + section { border-top: 1px solid var(--border); }
@@ -214,9 +251,21 @@
     footer { border-top: 1px solid var(--border); padding: 32px 0 48px; color: var(--muted); font-size: 14px; }
     footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; }
 
+    @media (max-width: 960px) {
+      .hero { grid-template-columns: minmax(0, 1fr); padding-top: 48px; }
+      .window { width: 100%; max-width: 600px; }
+    }
     @media (max-width: 820px) {
-      .hero { grid-template-columns: 1fr; padding-top: 48px; }
       header.site nav { display: none; }
+    }
+    /* On phones the side panel shrinks to ports and counts, as it does in the app. */
+    @media (max-width: 480px) {
+      .window-body { grid-template-columns: 88px minmax(0, 1fr); }
+      .w-brand span, .w-new span, .w-item b, .w-item small span, .w-item small + small, .w-head span, .w-reqs span:last-child { display: none; }
+      .w-head b { flex: 1; }
+      .w-item code { justify-self: start; }
+      .w-reqs div { grid-template-columns: 34px minmax(0, 1fr) 26px; }
+      .w-stats svg { display: none; }
     }
   </style>
 </head>
@@ -253,16 +302,31 @@
         <p class="platforms">For Windows, macOS (Apple Silicon and Intel) and Linux. Built with Rust and Tauri.</p>
       </div>
 
-      <figure class="window" role="img" aria-label="The Cloudfairy window showing a live tunnel from localhost:3000 to a trycloudflare.com URL">
-        <div class="window-bar"><img src="icon-64.png" alt="" width="18" height="18" /> Cloudfairy</div>
+      <figure class="window" role="img" aria-label="The Cloudfairy window. A side panel lists four tunnels with their ports, request counts and live times. Storefront, on localhost:3000, is open with its trycloudflare.com link, a traffic graph and its latest requests.">
         <div class="window-body">
-          <div class="fake-input"><span>3000</span><b>Create tunnel</b></div>
-          <div class="card">
-            <div class="card-head">
-              <div><h3>My app</h3><small>http://localhost:3000</small></div>
-              <span class="status"><span class="dot"></span>Live · 4m</span>
+          <div class="w-side">
+            <div class="w-brand"><img src="icon-64.png" alt="" width="20" height="20" /><span>Cloudfairy</span></div>
+            <div class="w-new"><i>+</i><span>New tunnel</span></div>
+            <div class="w-item on"><span class="w-dot"></span><b>Storefront</b><code>3000</code><small>246 req<span>uests</span></small><small>16m</small></div>
+            <div class="w-item"><span class="w-dot"></span><b>Payments</b><code>4242</code><small>62 req<span>uests</span></small><small>16m</small></div>
+            <div class="w-item"><span class="w-dot"></span><b>Docs site</b><code>8080</code><small>10 req<span>uests</span></small><small>4m</small></div>
+            <div class="w-item"><span class="w-dot off"></span><b>Admin API</b><code>8000</code><small>Stopped</small></div>
+          </div>
+          <div class="w-main">
+            <div class="w-head"><b>Storefront</b><span>http://localhost:3000</span><i>Stop</i></div>
+            <div class="w-link"><span>quiet-meadow-fox<i>.trycloudflare.com</i></span><b>Copy link</b></div>
+            <div class="w-stats">
+              <div>Requests<b>246</b></div><div>Failed<b class="w-err">3</b></div><div>Live for<b>16m</b></div>
+              <svg viewBox="0 0 133 34" preserveAspectRatio="xMaxYMax meet" aria-hidden="true"><g fill="var(--app-ok)"><rect x="0" y="17" width="5" height="9"/><rect x="8" y="7" width="5" height="19"/><rect x="16" y="5" width="5" height="21"/><rect x="24" y="15" width="5" height="11"/><rect x="32" y="7" width="5" height="19"/><rect x="40" y="1" width="5" height="25"/><rect x="48" y="14" width="5" height="12"/><rect x="56" y="12" width="5" height="14"/><rect x="64" y="15" width="5" height="11"/><rect x="72" y="17" width="5" height="9"/><rect x="80" y="17" width="5" height="9"/><rect x="88" y="14" width="5" height="12"/><rect x="96" y="13" width="5" height="13"/><rect x="104" y="18" width="5" height="8"/><rect x="112" y="15" width="5" height="11"/><rect x="120" y="5" width="5" height="21"/><rect x="128" y="4" width="5" height="22"/></g><g fill="var(--app-err)"><rect x="8" y="28" width="5" height="4"/><rect x="104" y="28" width="5" height="4"/><rect x="128" y="28" width="5" height="4"/></g></svg>
             </div>
-            <div class="url">https://quiet-meadow-fox.trycloudflare.com</div>
+            <div class="w-tabs"><b>Requests</b><span>Logs</span></div>
+            <div class="w-reqs">
+              <div><span>GET</span><span>/api/products</span><span class="w-ok">200</span><span>61 ms</span></div>
+              <div><span>GET</span><span>/api/checkout</span><span class="w-err">500</span><span>26 ms</span></div>
+              <div><span>POST</span><span>/api/cart</span><span class="w-ok">201</span><span>32 ms</span></div>
+              <div><span>GET</span><span>/products/linen-shirt</span><span class="w-ok">200</span><span>74 ms</span></div>
+              <div><span>GET</span><span>/</span><span class="w-ok">200</span><span>44 ms</span></div>
+            </div>
           </div>
         </div>
       </figure>
@@ -273,13 +337,20 @@
         <h2>Everything you'd do with cloudflared, without the terminal</h2>
         <p class="section-lede">Normally you run <code>cloudflared tunnel --url http://localhost:3000</code> and dig the URL out of the logs.
           Cloudfairy does that for you and keeps every tunnel in one window.</p>
+        <figure class="shot">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="app-dark.webp" />
+            <img src="app-light.webp" width="2104" height="1648" loading="lazy" alt="A request open in Cloudfairy. The tunnels are in a side panel, the request list is in the middle, and the pane on the right shows the JSON request and response bodies of POST /api/cart." />
+          </picture>
+          <figcaption>Click a request to see its headers and bodies, or replay it to your app.</figcaption>
+        </figure>
         <ul class="features">
-          <li><h3>Several tunnels at once</h3><p>Each tunnel has its own Start/Stop button, status and uptime.</p></li>
+          <li><h3>Several tunnels at once</h3><p>A side panel lists every tunnel with its port, request count and live time.</p></li>
           <li><h3>Any local address</h3><p><code>3000</code>, <code>:8080</code>, <code>localhost:5173</code>, <code>127.0.0.1:8000/app</code> or <code>https://localhost:8443</code>.</p></li>
           <li><h3>Copy, open, or scan</h3><p>Copy the link, open it in your browser, or show a QR code to open it on your phone.</p></li>
           <li><h3>Live logs</h3><p>See cloudflared's output for each tunnel, with errors and warnings highlighted.</p></li>
           <li><h3>Local server check</h3><p>If nothing is listening on the port, you get a warning. It clears once your server starts.</p></li>
-          <li><h3>Readable errors</h3><p>Rate limits, crashes and a missing binary show up on the tunnel's card in plain words.</p></li>
+          <li><h3>Readable errors</h3><p>Rate limits, crashes and a missing binary show up with the tunnel in plain words.</p></li>
           <li><h3>Finds or downloads cloudflared</h3><p>Checks your PATH, Homebrew, winget and Program Files. If none is found, one click downloads the official release.</p></li>
           <li><h3>QUIC or HTTP/2</h3><p>Switch to HTTP/2 on office or school networks that block UDP.</p></li>
           <li><h3>Saved between launches</h3><p>Your tunnels are remembered. Every cloudflared process stops when you quit.</p></li>

@@ -30,7 +30,7 @@ laptop. It works like a simple ngrok alternative, on Cloudflare's network.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/readme/app-dark.png">
-    <img src="./assets/readme/app-light.png" width="820" alt="The Cloudfairy window with three tunnels. Storefront (localhost:3000) is Live with a trycloudflare.com link and Copy, Open and QR buttons. Docs site (localhost:8080) is getting a URL and warns that nothing is answering on the port yet. API (localhost:8000) is stopped.">
+    <img src="./assets/readme/app-light.png" width="820" alt="The Cloudfairy window. A side panel lists five tunnels with their ports, request counts and live times. Storefront (localhost:3000) is open on the right with its trycloudflare.com link, a Copy link button, a graph of requests per minute and a list of recent requests.">
   </picture>
 </p>
 
@@ -74,11 +74,18 @@ PC". Click **More info**, then **Run anyway**.
 
 ## Features
 
-- **Several tunnels at once**, each with its own Start/Stop button, status, uptime and request count. Start all or Stop all with one click.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/readme/request-dark.png">
+    <img src="./assets/readme/request-light.png" width="820" alt="A request open in Cloudfairy. The request list is on the left, and the pane on the right shows the JSON request and response bodies of POST /api/cart.">
+  </picture>
+</p>
+
+- **Several tunnels at once**, listed in a side panel with their port, status, live time and request count. Start all or Stop all with one click.
 - **Any local address:** `3000`, `:8080`, `localhost:5173`, `127.0.0.1:8000/app` or `https://localhost:8443`.
 - **Copy, Open in browser, or show a QR code** to open the link on your phone.
 - **Checks your local server.** If nothing is listening on the port, a warning appears. It clears by itself once your server starts.
-- **Readable errors.** Rate limits, crashes and a missing binary show up on the tunnel's card.
+- **Readable errors.** Rate limits, crashes and a missing binary show up with the tunnel.
 - **Live cloudflared logs** for each tunnel, with errors and warnings highlighted.
 - **Request list** for each tunnel: time, method, path, status and duration of every request
   through the link. Click one to see the visitor's IP, country, user agent, request and response
@@ -101,7 +108,7 @@ PC". Click **More info**, then **Run anyway**.
   `CLOUDFAIRY_URL`. Use it to update a webhook URL in Stripe or GitHub after every restart.
 - **Restart if it fails**, with longer waits between tries, and **stop after** 15 minutes to 8
   hours so a shared link doesn't stay open longer than you meant.
-- **Traffic sparkline** on each running tunnel: requests per minute over the last 30 minutes, with
+- **Traffic graph** for each running tunnel: requests per minute over the last 30 minutes, with
   failed minutes marked.
 - **Your own domain, if you want one.** Sign in to Cloudflare in Settings and a tunnel can use a
   fixed hostname such as `app.example.com` instead of a random link. Cloudfairy creates the
@@ -287,7 +294,7 @@ starts a server on that port and checks that the warning clears. It fetches the 
 - **A tunnel with a password won't start**: the password needs Cloudfairy's proxy. Turn on "Route tunnels through Cloudfairy" in Settings, or remove the password in Edit.
 - **Request details show no bodies or Replay button**: the tunnel ran with "Route tunnels through Cloudfairy" off. Turn it on and start the tunnel again.
 - **A named tunnel says the domain isn't in your account**: the hostname has to be on a domain whose DNS Cloudflare manages, in the account you signed in with. To use a different account, delete the cert file shown in Settings and sign in again.
-- **A Tailscale tunnel asks you to turn something on**: Funnel and HTTPS are off in a new tailnet. Open the link on the tunnel's card and approve it. You have to be an admin of the tailnet.
+- **A Tailscale tunnel asks you to turn something on**: Funnel and HTTPS are off in a new tailnet. Open the link shown with the tunnel and approve it. You have to be an admin of the tailnet.
 - **A Tailscale tunnel is refused on Linux**: by default only root can share. Run `sudo tailscale set --operator=$USER` once.
 - **All Funnel ports are in use**: Tailscale allows Funnel on ports 443, 8443 and 10000 only, so one computer can have three public Tailscale links at a time.
 

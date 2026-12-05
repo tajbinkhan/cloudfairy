@@ -1,9 +1,5 @@
 /* Styles for shortcuts.js, transfer.js and remote.js. */
 
-/* Tunnel cards take keyboard focus. */
-.card:focus { outline: none; }
-.card:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-
 .shortcut-list {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

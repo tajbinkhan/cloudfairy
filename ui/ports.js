@@ -57,9 +57,7 @@
         shown
           .map((s) => {
             const what = s.process ? ` (${s.process})` : "";
-            return `<button class="port-chip" type="button" data-value="${esc(s.value)}" title="Use localhost:${s.port}${esc(what)}">${s.port}${
-              s.process ? `<span>${esc(s.process)}</span>` : ""
-            }</button>`;
+            return `<button class="port-chip" type="button" data-value="${esc(s.value)}" title="Use localhost:${s.port}${esc(what)}"><b>${s.port}</b><span>${esc(s.process ?? "")}</span><i>Use</i></button>`;
           })
           .join("");
     }

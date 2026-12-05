@@ -1,13 +1,16 @@
-// Requests per minute over the last 30 minutes, as a small inline SVG on each running card.
+// Requests per minute over the last 30 minutes, as a bar graph in each running tunnel.
+// Bars rise from the line, and failed requests hang below it.
 // app.js calls window.cfSparkline.render(t, card) whenever it renders a card. The counts come
 // from cloudflared's metrics (t.requests, t.requestErrors), which only ever go up during a run.
 (() => {
   "use strict";
 
   const MINUTES = 30;
-  const W = 96;
-  const H = 22;
-  const PAD = 2.5;
+  // The SVG stretches to the width it gets.
+  const W = 360;
+  const H = 52;
+  const BASE = 38;
+  const BAR = 7;
   const MINUTE = 60_000;
 
   /** id -> { status, req, err, buckets: Map(minute -> {req, err}), recent: [{at, req, err}] } */
@@ -60,15 +63,7 @@
   const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
   function draw(id, card, show) {
-    let box = card.querySelector(".card-spark");
-    if (!box) {
-      box = document.createElement("span");
-      box.className = "card-spark";
-      box.setAttribute("role", "img");
-      const stats = card.querySelector(".card-stats");
-      if (!stats) return;
-      stats.after(box);
-    }
+    const box = card.querySelector(".card-spark");
     const run = runs.get(id);
     box.hidden = !show || !run;
     if (box.hidden) return;
@@ -79,13 +74,15 @@
     const values = [];
     for (let m = last - MINUTES + 1; m <= last; m++) values.push(run.buckets.get(m) ?? { req: 0, err: 0 });
     const peak = Math.max(0, ...values.map((v) => v.req));
-    const top = Math.max(1, peak);
-    const x = (i) => (PAD + (i * (W - 2 * PAD)) / (MINUTES - 1)).toFixed(1);
-    const y = (v) => (H - PAD - (v / top) * (H - 2 * PAD)).toFixed(1);
-    const line = "M" + values.map((v, i) => `${x(i)},${y(v.req)}`).join("L");
-    const area = `${line}L${x(MINUTES - 1)},${H - PAD}L${x(0)},${H - PAD}Z`;
-    const marks = values
-      .map((v, i) => (v.err ? `<circle class="spark-err" cx="${x(i)}" cy="${y(v.req)}" r="2.2"/>` : ""))
+    const step = W / MINUTES;
+    const rect = (cls, i, y, h) =>
+      `<rect class="${cls}" x="${(i * step + (step - BAR) / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${BAR}" height="${h.toFixed(1)}"/>`;
+    const bars = values
+      .map((v, i) => {
+        const h = v.req ? Math.max(2, (v.req / Math.max(4, peak)) * (BASE - 2)) : 0;
+        const down = v.err ? Math.min(H - BASE - 2, 3 + v.err * 2) : 0;
+        return (h ? rect("spark-ok", i, BASE - h, h) : "") + (down ? rect("spark-err", i, BASE + 2, down) : "");
+      })
       .join("");
 
     const rate = run.recent.reduce((n, r) => n + r.req, 0);
@@ -94,14 +91,13 @@
     let tip = `Requests per minute over the last ${MINUTES} minutes. Last minute: ${plural(rate, "request")}`;
     tip += failed ? `, ${failed.toLocaleString()} failed.` : ".";
     if (peak) tip += ` Busiest minute: ${peak.toLocaleString()}.`;
-    if (failedTotal) tip += ` Red dots mark minutes with failed requests.`;
+    if (failedTotal) tip += ` Red bars below the line are failed requests.`;
     box.title = tip;
     box.setAttribute("aria-label", tip);
     box.innerHTML =
-      `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">` +
-      `<line class="spark-base" x1="${x(0)}" y1="${H - PAD}" x2="${x(MINUTES - 1)}" y2="${H - PAD}"/>` +
-      `<path class="spark-area" d="${area}"/><path class="spark-line" d="${line}"/>${marks}</svg>` +
-      `<span class="spark-rate">${rate.toLocaleString()}/min</span>`;
+      `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">` +
+      `<line class="spark-base" x1="0" y1="${BASE + 0.5}" x2="${W}" y2="${BASE + 0.5}"/>${bars}</svg>` +
+      `<span class="spark-axis"><span>${MINUTES} min ago</span><span>Requests per minute</span><span>Now</span></span>`;
   }
 
   function render(t, card) {

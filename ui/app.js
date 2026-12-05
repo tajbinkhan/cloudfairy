@@ -7,7 +7,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 const svg = (paths) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 
 const ICON = {
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
@@ -18,15 +18,19 @@ const ICON = {
   stop: svg('<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>'),
   chevron: svg('<path d="m6 9 6 6 6-6"/>'),
   edit: svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+  more: svg('<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>'),
+  close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  folder: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
   trash: svg('<path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>'),
 };
 
 /** id -> tunnel view from the backend ({id, name, target, rewriteHost, startOnOpen, status, publicUrl,
  * error, warning, startedAt, connections, requests, requestErrors}) */
 const tunnels = new Map();
-/** ids of cards whose log panel is open */
+/** id of the card whose Logs tab is open, if any */
 const openLogs = new Set();
-/** ids of cards whose request list is open */
+/** id of the card whose Requests tab is open, if any */
 const openRequests = new Set();
 /** ids whose start_tunnel call hasn't returned yet */
 const startPending = new Set();
@@ -115,45 +119,62 @@ function cardTemplate(t) {
   const el = document.createElement("article");
   el.className = "card";
   el.dataset.id = t.id;
+  // side.js shows the card of the tunnel that is open.
+  el.hidden = true;
   el.innerHTML = `
     <div class="card-head">
       <div class="card-titles">
-        <h3 class="card-name"></h3>
+        <h2 class="card-name"></h2>
         <div class="card-target"></div>
       </div>
       <span class="status"><span class="dot"></span><span class="status-text"></span></span>
+      <span class="lc-timer" hidden></span>
       <button class="btn small toggle" type="button" data-action="toggle"></button>
+      <details class="menu">
+        <summary class="icon-btn" title="Edit or remove" aria-label="Edit or remove">${ICON.more}</summary>
+        <div class="menu-items">
+          <button class="btn ghost" type="button" data-action="edit">${ICON.edit}<span>Edit</span></button>
+          <button class="btn ghost" type="button" data-action="remove">${ICON.trash}<span>Remove</span></button>
+        </div>
+      </details>
     </div>
     <div class="url-row">
       <a class="public-url" href="#" data-action="open"></a>
       <span class="url-placeholder"></span>
       <div class="url-actions">
-        <button class="icon-btn" type="button" data-action="copy" title="Copy link" aria-label="Copy link">${ICON.copy}</button>
         <button class="icon-btn" type="button" data-action="open" title="Open in browser" aria-label="Open in browser">${ICON.open}</button>
         <button class="icon-btn" type="button" data-action="qr" title="Show QR code" aria-label="Show QR code">${ICON.qr}</button>
+        <button class="btn primary" type="button" data-action="copy" title="Copy link" aria-label="Copy link">${ICON.copy}<span>Copy link</span></button>
       </div>
     </div>
     <p class="notice warn" hidden></p>
     <p class="notice error" hidden></p>
-    <div class="card-foot">
-      <button class="btn ghost small" type="button" data-action="logs" aria-expanded="false">${ICON.chevron}<span>Logs</span></button>
-      <button class="btn ghost small" type="button" data-action="requests" aria-expanded="false">${ICON.chevron}<span>Requests</span></button>
-      <span class="card-stats" hidden></span>
-      <span class="spacer"></span>
-      <button class="btn ghost small" type="button" data-action="edit">${ICON.edit}<span>Edit</span></button>
-      <button class="btn ghost small" type="button" data-action="remove">${ICON.trash}<span>Remove</span></button>
+    <div class="traffic" hidden>
+      <dl class="stats">
+        <div><dt>Requests</dt><dd class="stat-requests"></dd></div>
+        <div><dt>Failed</dt><dd class="stat-failed"></dd></div>
+        <div><dt>Live for</dt><dd class="stat-live"></dd></div>
+      </dl>
+      <div class="card-spark" role="img"></div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-action="requests" aria-selected="false">Requests</button>
+      <button type="button" role="tab" data-action="logs" aria-selected="false">Logs</button>
     </div>
     <pre class="logs" hidden></pre>
-    <section class="requests" hidden>
-      <div class="requests-head">
-        <span class="requests-note">Newest first. Click a request to see its headers.</span>
-        <button class="btn ghost small" type="button" data-action="clear-requests">Clear</button>
-      </div>
+    <section class="requests" aria-label="Requests" hidden>
       ${requestFilterHtml()}
       <p class="requests-empty"></p>
       <ol class="req-list"></ol>
     </section>`;
   return el;
+}
+
+/** The link with its shared domain in quiet text, so the part that differs stands out. */
+function publicUrlHtml(url) {
+  // Without the scheme, a trycloudflare.com link fits the window's default size.
+  const [, name, domain] = url.match(/^https?:\/\/(.*?)(\.trycloudflare\.com|\.[\w-]+\.ts\.net)?$/) ?? [null, url, ""];
+  return `${escapeHtml(name)}<span>${escapeHtml(domain ?? "")}</span>`;
 }
 
 function cardFor(id) {
@@ -187,7 +208,10 @@ function renderCard(t) {
   const link = $(".public-url", el);
   const placeholder = $(".url-placeholder", el);
   link.hidden = !t.publicUrl;
-  link.textContent = t.publicUrl ?? "";
+  if (link.title !== (t.publicUrl ?? "")) {
+    link.title = t.publicUrl ?? "";
+    link.innerHTML = t.publicUrl ? publicUrlHtml(t.publicUrl) : "";
+  }
   link.href = t.publicUrl ?? "#";
   placeholder.hidden = !!t.publicUrl;
   placeholder.textContent = tailscaleUi.placeholder(t);
@@ -201,8 +225,13 @@ function renderCard(t) {
   error.innerHTML = errorHtml(t.error ?? "");
 
   renderStats(t, el);
-  $('[data-action="edit"]', el).disabled = active;
+  const edit = $('[data-action="edit"]', el);
+  edit.disabled = active;
+  $("span", edit).textContent = active ? "Stop the tunnel to edit" : "Edit";
   window.lifecycleUi?.render(t, el);
+  $(".card-target", el).title = $(".card-target", el).textContent;
+  // After lifecycle.js, which may have changed the status to "Restarting in 20 s".
+  sidePanel.render(t, el);
   updateEmpty();
 }
 
@@ -210,14 +239,19 @@ const plural = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`
 
 function renderStats(t, el) {
   window.cfSparkline?.render(t, el);
-  const stats = $(".card-stats", el);
-  stats.hidden = t.status !== "running";
-  if (stats.hidden) return;
-  const requests = t.requests ?? 0;
+  $(".traffic", el).hidden = t.status !== "running";
+  if (t.status !== "running") return;
   const failed = t.requestErrors ?? 0;
-  stats.innerHTML = requests
-    ? escapeHtml(plural(requests, "request")) + (failed ? ` · <span class="failed">${escapeHtml(failed.toLocaleString())} failed</span>` : "")
-    : "No requests yet";
+  $(".stat-requests", el).textContent = (t.requests ?? 0).toLocaleString();
+  $(".stat-failed", el).textContent = failed.toLocaleString();
+  $(".stat-failed", el).classList.toggle("failed", failed > 0);
+  renderLiveTime(t, el);
+}
+
+function renderLiveTime(t, el) {
+  const live = $(".stat-live", el);
+  live.textContent = sidePanel.liveTime(t);
+  live.title = t.connections ? `${plural(t.connections, "connection")} to ${tailscaleUi.service(t)}` : "";
 }
 
 // A failed tunnel waiting to restart counts as active, so Stop cancels the restart.
@@ -225,7 +259,9 @@ const isActive = (t) =>
   t.status === "starting" || t.status === "running" || Boolean(window.lifecycleUi?.restartPending(t.id));
 
 function updateEmpty() {
-  $("#empty").hidden = tunnels.size > 0;
+  sidePanel.sync();
+  $("#new-title").textContent = tunnels.size ? "New tunnel" : "Share something running on your computer";
+  $("#tunnel-count").textContent = plural(tunnels.size, "tunnel");
   const all = [...tunnels.values()];
   $("#list-actions").hidden = all.length < 2;
   $("#start-all").disabled = !all.some((t) => !isActive(t) && !startPending.has(t.id));
@@ -246,26 +282,31 @@ function tickUptime() {
   for (const t of tunnels.values()) {
     if (t.status !== "running") continue;
     const el = cardFor(t.id);
-    if (el) $(".status-text", el).textContent = statusText(t);
+    if (!el) continue;
+    $(".status-text", el).textContent = statusText(t);
+    renderLiveTime(t, el);
+    sidePanel.render(t, el);
   }
 }
 
 function closeLogs(id, el) {
   openLogs.delete(id);
   $(".logs", el).hidden = true;
-  $('[data-action="logs"]', el).setAttribute("aria-expanded", "false");
+  $('[data-action="logs"]', el).setAttribute("aria-selected", "false");
 }
 
-async function toggleLogs(id, el) {
-  if (openLogs.has(id)) {
-    closeLogs(id, el);
-    return;
-  }
-  // A card shows one panel at a time.
+/** Shows a card's "requests" or "logs" tab. */
+function showTab(id, el, tab) {
+  return tab === "logs" ? showLogs(id, el) : showRequests(id, el);
+}
+
+async function showLogs(id, el) {
+  if (openLogs.has(id)) return;
+  // A card shows one tab at a time.
   closeRequests(id, el);
   const pre = $(".logs", el);
   openLogs.add(id);
-  $('[data-action="logs"]', el).setAttribute("aria-expanded", "true");
+  $('[data-action="logs"]', el).setAttribute("aria-selected", "true");
   const lines = await invoke("tunnel_logs", { id });
   // The panel may have been closed while the lines were loading.
   if (!openLogs.has(id)) return;
@@ -348,10 +389,14 @@ function requestRowHtml(e, live) {
       <span class="req-dur">${escapeHtml(formatDuration(e.durationMs))}</span>
     </button>
     <div class="req-detail" hidden>
+      <div class="req-detail-head">
+        <span title="${escapeHtml(e.url)}">${escapeHtml(e.method)} ${escapeHtml(requestPath(e.url))}</span>
+        <button class="icon-btn" type="button" data-action="close-request" title="Close" aria-label="Close request">${ICON.close}</button>
+      </div>
+      <div class="req-tools">${window.proxyUi?.replayHtml(e) ?? ""}${requestCurlHtml(e)}</div>
       <dl>${dl(facts)}</dl>
-      ${e.headers.length ? `<h4>Request headers</h4><dl class="req-headers">${dl(e.headers)}</dl>` : ""}
-      ${requestCurlHtml(e)}
       ${window.proxyUi?.detailHtml(e) ?? ""}
+      ${e.headers.length ? `<h4>Request headers</h4><dl class="req-headers">${dl(e.headers)}</dl>` : ""}
     </div>`;
 }
 
@@ -400,18 +445,15 @@ async function loadRequests(id, el) {
 function closeRequests(id, el) {
   openRequests.delete(id);
   $(".requests", el).hidden = true;
-  $('[data-action="requests"]', el).setAttribute("aria-expanded", "false");
+  $('[data-action="requests"]', el).setAttribute("aria-selected", "false");
 }
 
-async function toggleRequests(id, el) {
-  if (openRequests.has(id)) {
-    closeRequests(id, el);
-    return;
-  }
-  // A card shows one panel at a time.
+async function showRequests(id, el) {
+  if (openRequests.has(id)) return;
+  // A card shows one tab at a time.
   closeLogs(id, el);
   openRequests.add(id);
-  $('[data-action="requests"]', el).setAttribute("aria-expanded", "true");
+  $('[data-action="requests"]', el).setAttribute("aria-selected", "true");
   await loadRequests(id, el);
   // The panel may have been closed while the list was loading.
   if (!openRequests.has(id)) return;
@@ -421,6 +463,9 @@ async function toggleRequests(id, el) {
 function toggleRequestRow(btn) {
   const detail = btn.nextElementSibling;
   const open = btn.getAttribute("aria-expanded") !== "true";
+  // The detail pane has room for one request.
+  const other = open && $('.req-row[aria-expanded="true"]', btn.closest(".req-list"));
+  if (other) toggleRequestRow(other);
   btn.setAttribute("aria-expanded", String(open));
   detail.hidden = !open;
 }
@@ -520,18 +565,25 @@ async function onCardClick(ev) {
       invoke("open_url", { url: target.getAttribute("href") }).catch((e) => toast(errText(e)));
       break;
     case "logs":
-      toggleLogs(id, el);
+      sidePanel.openTab("logs");
       break;
     case "requests":
-      toggleRequests(id, el);
+      sidePanel.openTab("requests");
       break;
     case "request":
       toggleRequestRow(target);
       break;
+    case "close-request": {
+      const row = $(".req-row", target.closest("li"));
+      toggleRequestRow(row);
+      row.focus();
+      break;
+    }
     case "clear-requests":
       clearRequests(id, el);
       break;
     case "edit":
+      $(".menu", el).open = false;
       openEdit(t);
       break;
     case "remove":
@@ -579,6 +631,7 @@ async function onCreate(ev) {
   $("#name").value = "";
   tunnels.set(view.id, view);
   renderCard(view);
+  sidePanel.select(view.id, { focus: true });
   startTunnel(view.id);
 }
 
@@ -811,6 +864,7 @@ async function saveSettings() {
 
 async function init() {
   $("#open-settings").innerHTML = ICON.gear;
+  $("#new-tunnel").insertAdjacentHTML("afterbegin", ICON.plus);
   $("#open-settings").addEventListener("click", openSettings);
   $("#cf-chip").addEventListener("click", openSettings);
   for (const b of $$("[data-open-settings]")) b.addEventListener("click", openSettings);
@@ -855,9 +909,11 @@ async function init() {
     renderCard(t);
   }
   updateEmpty();
+  // Open a running tunnel, else the newest, else the new tunnel form.
+  const newestFirst = [...list].reverse();
+  sidePanel.select((newestFirst.find(isActive) ?? newestFirst[0])?.id ?? null, { focus: !list.length });
   setInterval(tickUptime, 1000);
   await refreshCloudflared();
-  $("#target").focus();
   checkAppUpdate();
 }
 

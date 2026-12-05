@@ -1,11 +1,6 @@
 /* Restart, stop timer and new-link options (lifecycle.js). */
 
-/* Failed, and waiting to restart. */
-.card[data-status="restarting"] { border-color: color-mix(in srgb, var(--warn) 40%, var(--border)); }
-.card[data-status="restarting"] .dot { background: var(--warn); animation: pulse 1s ease-in-out infinite; }
-.card[data-status="restarting"] .status { color: var(--warn); }
-
-.lc-timer { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; padding-left: 6px; }
+.lc-timer { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lc-note { background: var(--surface-2); color: var(--muted); }
 .lc-note.lc-warn { background: var(--warn-bg); color: var(--warn); }
 

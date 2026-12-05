@@ -1,21 +1,25 @@
-/* Port suggestions under the address field (ports.js). */
-.port-suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.port-label { color: var(--muted); font-size: 12.5px; margin-right: 2px; }
+/* Ports something listens on, under the new tunnel form (ports.js). */
+/* After the form error, which comes later in the page. */
+.port-suggestions { order: 1; margin-top: 12px; }
+.port-label { display: block; margin-bottom: 8px; color: var(--text-2); font-size: 13px; }
 .port-chip {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
   color: var(--text);
-  font-family: var(--mono);
-  font-size: 12.5px;
-  line-height: 24px;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
-.port-chip span { color: var(--muted); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 12px; }
-.port-chip:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
-.port-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.port-chip:last-child { border-bottom: 1px solid var(--border); }
+.port-chip b { font: 500 13px var(--mono); }
+.port-chip span { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.port-chip i { color: var(--accent); font-size: 13px; font-style: normal; }
+.port-chip:hover { background: var(--surface-2); }
+.port-chip:focus-visible { outline-offset: -2px; }
