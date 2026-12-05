@@ -1,11 +1,12 @@
 <!doctype html>
 <!-- Source for assets/social-preview.png (GitHub social preview) and site/og-image.png (website link preview), 1280x640.
-     Render: chrome --headless --hide-scrollbars --window-size=1280,640 --screenshot=social-preview.png social-preview.html -->
+     The app window is cropped from readme/app-dark.png, so render this again when that screenshot changes.
+     Render: chrome --headless --hide-scrollbars --allow-file-access-from-files --virtual-time-budget=10000 --window-size=1280,640 --screenshot=social-preview.png social-preview.html -->
 <html>
 <head>
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;900&family=JetBrains+Mono:wght@500&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;900&display=block" rel="stylesheet">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 1280px; height: 640px; overflow: hidden; }
@@ -14,7 +15,7 @@
     background: linear-gradient(180deg, #1d1b19, #141312);
     color: #f1eeea;
     font-family: Lato, sans-serif;
-    padding: 60px 88px 0;
+    padding: 72px 0 0 72px;
   }
   .glow {
     position: absolute; right: -260px; top: -400px;
@@ -22,37 +23,19 @@
     background: linear-gradient(135deg, #ff9a3c, #e8467c);
     opacity: .18;
   }
-  .brand { display: flex; align-items: center; gap: 24px; }
-  .brand svg { width: 112px; height: 112px; margin: -8px; }
-  .brand .name { font-weight: 900; font-size: 56px; }
-  .version {
-    margin-left: 4px; padding: 6px 16px; border-radius: 999px;
-    font: 500 22px "JetBrains Mono", monospace;
-    color: #ff8a3d; border: 2px solid rgba(255,138,61,.45);
-    background: rgba(255,138,61,.08);
-  }
-  h1 { margin-top: 32px; font-weight: 900; font-size: 64px; line-height: 76px; }
+  .brand { display: flex; align-items: center; gap: 20px; }
+  .brand svg { width: 88px; height: 88px; margin: -6px; }
+  .brand .name { font-weight: 900; font-size: 46px; }
+  h1 { margin-top: 52px; font-weight: 900; font-size: 62px; line-height: 72px; }
   h1 span { color: #ff8a3d; }
-  .sub { margin-top: 16px; font-size: 28px; color: #a9a29a; }
-  .chips { margin-top: 26px; display: flex; gap: 12px; }
-  .chip {
-    padding: 9px 18px; border-radius: 12px;
-    font-size: 22px; color: #e4ded7;
-    background: #262422; border: 2px solid #33302d;
+  .sub { margin-top: 32px; font-size: 27px; line-height: 38px; color: #b5aea6; }
+  /* The window sits at 72,48 in the 2104px wide screenshot and runs off the right and bottom edges here. */
+  .window {
+    position: absolute; left: 608px; top: 72px; right: 0; bottom: 0;
+    border-top-left-radius: 13px;
+    background: url(readme/app-dark.png) -42px -28px / 1220px auto no-repeat;
+    box-shadow: 0 24px 64px rgba(0,0,0,.5);
   }
-  .flow {
-    margin-top: 36px;
-    display: flex; align-items: center; gap: 20px;
-    font: 500 24px "JetBrains Mono", monospace;
-  }
-  .pill {
-    display: flex; align-items: center; gap: 14px;
-    padding: 14px 22px; border-radius: 14px;
-    background: #262422; border: 2px solid #33302d;
-  }
-  .pill.live { border-color: rgba(60,207,122,.5); }
-  .dot { width: 14px; height: 14px; border-radius: 50%; background: #3ccf7a; }
-  .arrow { color: #ff8a3d; font-size: 30px; }
 </style>
 </head>
 <body>
@@ -71,23 +54,11 @@
       <path fill="none" stroke="#e8467c" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" d="M430 570h170m-60-60 60 60-60 60"/>
     </svg>
     <div class="name">Cloudfairy</div>
-    <div class="version">v0.2.0</div>
   </div>
 
-  <h1>Share localhost with a<br><span>public link in one click</span></h1>
-  <p class="sub">Free desktop app for Cloudflare Tunnel · Windows · macOS · Linux</p>
+  <h1>Share localhost<br>with a <span>public link<br>in one click</span></h1>
+  <p class="sub">Free desktop app for Cloudflare Tunnel<br>Windows, macOS and Linux</p>
 
-  <div class="chips">
-    <div class="chip">Inspect and replay requests</div>
-    <div class="chip">Share a folder</div>
-    <div class="chip">Password protection</div>
-    <div class="chip">Your own domain</div>
-  </div>
-
-  <div class="flow">
-    <div class="pill">localhost:3000</div>
-    <div class="arrow">→</div>
-    <div class="pill live"><span class="dot"></span>https://….trycloudflare.com</div>
-  </div>
+  <div class="window"></div>
 </body>
 </html>
