@@ -170,10 +170,11 @@ function cardTemplate(t) {
   return el;
 }
 
-/** The link with its scheme and shared domain in quiet text, so the part that differs stands out. */
+/** The link with its shared domain in quiet text, so the part that differs stands out. */
 function publicUrlHtml(url) {
-  const [, scheme, name, domain] = url.match(/^(https?:\/\/)(.*?)(\.trycloudflare\.com|\.[\w-]+\.ts\.net)?$/) ?? [null, "", url, ""];
-  return `<span>${escapeHtml(scheme)}</span>${escapeHtml(name)}<span>${escapeHtml(domain ?? "")}</span>`;
+  // Without the scheme, a trycloudflare.com link fits the window's default size.
+  const [, name, domain] = url.match(/^https?:\/\/(.*?)(\.trycloudflare\.com|\.[\w-]+\.ts\.net)?$/) ?? [null, url, ""];
+  return `${escapeHtml(name)}<span>${escapeHtml(domain ?? "")}</span>`;
 }
 
 function cardFor(id) {

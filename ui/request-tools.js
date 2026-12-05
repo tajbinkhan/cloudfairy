@@ -190,7 +190,7 @@ function requestCurlHtml(e) {
       ? `Leaves out ${joinNames(left)} because ${left.length === 1 ? "it holds" : "they hold"} credentials.`
       : "Leaves out credential headers such as Authorization and Cookie.",
   ];
-  if (e.size) notes.push("The body isn't recorded, so the command sends none.");
+  if (e.size) notes.push("The command doesn't include the body.");
   return `
     <button class="btn small" type="button" data-req-tool="copy-curl">Copy as cURL</button>
     <p class="req-curl-note">${escapeHtml(notes.join(" "))}</p>`;

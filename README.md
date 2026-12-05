@@ -30,7 +30,7 @@ laptop. It works like a simple ngrok alternative, on Cloudflare's network.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./assets/readme/app-dark.png">
-    <img src="./assets/readme/app-light.png" width="820" alt="The Cloudfairy window with three tunnels. Storefront (localhost:3000) is Live with a trycloudflare.com link and Copy, Open and QR buttons. Docs site (localhost:8080) is getting a URL and warns that nothing is answering on the port yet. API (localhost:8000) is stopped.">
+    <img src="./assets/readme/app-light.png" width="820" alt="The Cloudfairy window. A side panel lists five tunnels with their ports, request counts and live times. Storefront (localhost:3000) is open on the right with its trycloudflare.com link, a Copy link button, a graph of requests per minute and a list of recent requests.">
   </picture>
 </p>
 
@@ -73,6 +73,13 @@ The Windows installers aren't code-signed yet, so SmartScreen may show "Windows 
 PC". Click **More info**, then **Run anyway**.
 
 ## Features
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/readme/request-dark.png">
+    <img src="./assets/readme/request-light.png" width="820" alt="A request open in Cloudfairy. The request list is on the left, and the pane on the right shows the JSON request and response bodies of POST /api/cart.">
+  </picture>
+</p>
 
 - **Several tunnels at once**, listed in a side panel with their port, status, live time and request count. Start all or Stop all with one click.
 - **Any local address:** `3000`, `:8080`, `localhost:5173`, `127.0.0.1:8000/app` or `https://localhost:8443`.

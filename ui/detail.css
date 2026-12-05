@@ -45,7 +45,7 @@
   background: var(--surface);
 }
 .public-url { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-family: var(--mono); font-size: 14px; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
-/* The part people read out is dark. The scheme and the shared domain are quiet. */
+/* The part people read out is dark. The shared domain is quiet. */
 .public-url span { color: var(--muted); }
 .public-url:hover { text-decoration: underline; text-underline-offset: 3px; }
 .url-placeholder { flex: 1; color: var(--muted); }
