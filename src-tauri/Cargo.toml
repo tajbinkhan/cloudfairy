@@ -1,6 +1,6 @@
 [package]
 name = "cloudfairy"
-version = "0.3.0"
+version = "0.4.0"
 description = "Desktop app (GUI) for Cloudflare quick tunnels: share localhost with a public trycloudflare.com link"
 authors = ["Tajbin Khan"]
 license = "MIT"
